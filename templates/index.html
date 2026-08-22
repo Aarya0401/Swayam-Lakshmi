@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Swayam Lakshmi — Business Khata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Work+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="book">
+
+  <!-- LEDGER TABS (sidebar nav) -->
+  <nav class="tabs" aria-label="Sections">
+    <div class="tabs__brand">
+      <span class="tabs__mark">स्व</span>
+      <span class="tabs__title">Swayam<br>Lakshmi</span>
+    </div>
+    <button class="tab is-active" data-page="home">
+      <span class="tab__num">घर</span> Home
+    </button>
+    <button class="tab" data-page="record">
+      <span class="tab__num">नोंद</span> Record Activity
+    </button>
+    <button class="tab" data-page="dashboard">
+      <span class="tab__num">हिशोब</span> Dashboard
+    </button>
+    <button class="tab" data-page="risk">
+      <span class="tab__num">जोखीम</span> Risk Assessment
+    </button>
+    <button class="tab" data-page="support">
+      <span class="tab__num">आधार</span> Support
+    </button>
+  </nav>
+
+  <!-- PAGE -->
+  <main class="page">
+
+    <!-- ============ HOME ============ -->
+    <section class="leaf is-active" id="page-home">
+      <p class="eyebrow">प्रकरण १ · A digital khata for home-run food businesses</p>
+      <h1 class="hero-title">Swayam Lakshmi</h1>
+      <p class="hero-sub">A simple digital business assistant for women-led food enterprises across Maharashtra.</p>
+
+      <p class="body-text">
+        Swayam Lakshmi helps small food businesses record their daily or weekly
+        activity, understand revenue and profit at a glance, and get an early
+        signal when a business pattern starts looking risky — the way a trusted
+        <em>hisheb-nis</em> (accountant) might flag it while going through the khata.
+      </p>
+
+      <div class="callout">
+        This is a working prototype. Numbers are entered by the business owner
+        (by voice or by hand) and the risk model is trained on synthetic
+        proof-of-concept data — treat its signal as a nudge to look closer, not
+        as financial advice.
+      </div>
+
+      <div class="flow">
+        <div class="flow__step"><span>१</span>Record activity — by voice or by hand</div>
+        <div class="flow__arrow">↓</div>
+        <div class="flow__step"><span>२</span>Track revenue &amp; expenses</div>
+        <div class="flow__arrow">↓</div>
+        <div class="flow__step"><span>३</span>See profit, automatically</div>
+        <div class="flow__arrow">↓</div>
+        <div class="flow__step"><span>४</span>Model checks the trend</div>
+        <div class="flow__arrow">↓</div>
+        <div class="flow__step"><span>५</span>Early flag on business risk</div>
+      </div>
+    </section>
+
+    <!-- ============ RECORD ACTIVITY ============ -->
+    <section class="leaf" id="page-record">
+      <p class="eyebrow">प्रकरण २ · Today's entry</p>
+      <h1 class="hero-title hero-title--small">Record Business Activity</h1>
+      <p class="hero-sub">Speak it in Marathi or Hindi, or fill it in by hand — whichever is faster.</p>
+
+      <!-- VOICE INPUT -->
+      <div class="voice-card">
+        <div class="voice-card__head">
+          <h2>🎙️ बोलून नोंद करा — Voice entry</h2>
+          <label class="voice-lang">
+            Language
+            <select id="voiceLang">
+              <option value="mr-IN">मराठी — Marathi</option>
+              <option value="hi-IN">हिंदी — Hindi</option>
+              <option value="en-IN">English (India)</option>
+            </select>
+          </label>
+        </div>
+
+        <p class="voice-note">
+          This uses your browser's built-in speech recognition (Chrome works
+          best). It handles standard spoken Marathi and Hindi well, but there
+          is no free engine that is specifically trained on regional
+          Maharashtrian dialects (Varhadi, Ahirani, Kolhapuri, etc.) — with a
+          strong dialect or accent, or code-mixed speech, it may mishear a
+          word or number. That's why every field it fills stays fully
+          editable below, and you can always switch to typing.
+        </p>
+
+        <div class="voice-controls">
+          <button id="micBtn" class="mic-btn" type="button">
+            <span class="mic-dot"></span> Tap to speak
+          </button>
+          <span id="micStatus" class="mic-status">Not listening</span>
+        </div>
+
+        <div class="voice-transcript" id="voiceTranscript" hidden>
+          <div class="voice-transcript__label">Heard:</div>
+          <div class="voice-transcript__text" id="transcriptText">—</div>
+          <button id="applyTranscript" class="btn btn--ghost" type="button">Fill fields from this ↓</button>
+        </div>
+
+        <p class="voice-example">
+          Try something like: <em>"आज मी वीस डबे बनवले, पंधरा विकले, शंभर रुपये किंमत, आठशे रुपये खर्च."</em>
+          (or the same in Hindi / English — numbers matter more than exact phrasing.)
+        </p>
+        <div id="micUnsupported" class="callout callout--warn" hidden>
+          Voice input isn't supported in this browser. Chrome or Edge on desktop/Android work best — Safari and Firefox have limited support. You can still fill the form by hand below.
+        </div>
+      </div>
+
+      <!-- MANUAL FORM -->
+      <form class="entry-form" id="entryForm">
+        <h2 class="section-title">✍️ Manual entry</h2>
+
+        <div class="field">
+          <label for="businessType">Business type</label>
+          <select id="businessType" name="business_type"></select>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="quantityProduced">Quantity produced</label>
+            <input type="number" id="quantityProduced" min="0" value="20" required>
+          </div>
+          <div class="field">
+            <label for="quantitySold">Quantity sold</label>
+            <input type="number" id="quantitySold" min="0" value="15" required>
+          </div>
+          <div class="field">
+            <label for="sellingPrice">Selling price per unit (₹)</label>
+            <input type="number" id="sellingPrice" min="0" step="0.01" value="100" required>
+          </div>
+          <div class="field">
+            <label for="expenses">Total expenses (₹)</label>
+            <input type="number" id="expenses" min="0" step="0.01" value="800" required>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div class="summary-item"><span class="summary-label">Revenue</span><span class="summary-value" id="sumRevenue">₹0</span></div>
+          <div class="summary-item"><span class="summary-label">Expenses</span><span class="summary-value" id="sumExpenses">₹0</span></div>
+          <div class="summary-item summary-item--profit"><span class="summary-label">Profit</span><span class="summary-value" id="sumProfit">₹0</span></div>
+        </div>
+
+        <button type="submit" class="btn btn--primary">💾 Save Business Record</button>
+        <p class="form-msg" id="formMsg" hidden></p>
+      </form>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="leaf" id="page-dashboard">
+      <p class="eyebrow">प्रकरण ३ · At a glance</p>
+      <h1 class="hero-title hero-title--small">My Business Dashboard</h1>
+
+      <div id="dashboardEmpty" class="callout">No business records available yet. Add your first record.</div>
+
+      <div id="dashboardContent" hidden>
+        <div class="summary-strip">
+          <div class="summary-item"><span class="summary-label">Latest revenue</span><span class="summary-value" id="dashRevenue">₹0</span></div>
+          <div class="summary-item"><span class="summary-label">Latest expenses</span><span class="summary-value" id="dashExpenses">₹0</span></div>
+          <div class="summary-item summary-item--profit"><span class="summary-label">Latest profit</span><span class="summary-value" id="dashProfit">₹0</span></div>
+        </div>
+
+        <h2 class="section-title">Business records</h2>
+        <div class="table-wrap">
+          <table class="ledger-table" id="recordsTable">
+            <thead><tr></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="chart-pair">
+          <div class="chart-card">
+            <h3>Revenue trend</h3>
+            <canvas id="revenueChart" height="180"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Profit trend</h3>
+            <canvas id="profitChart" height="180"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RISK ASSESSMENT ============ -->
+    <section class="leaf" id="page-risk">
+      <p class="eyebrow">प्रकरण ४ · Model reading</p>
+      <h1 class="hero-title hero-title--small">Business Risk Assessment</h1>
+
+      <div id="riskEmpty" class="callout">Please add at least one business record first.</div>
+      <div id="riskNeedMore" class="callout" hidden>At least two records are needed to compare business trends.</div>
+
+      <div id="riskContent" hidden>
+        <h2 class="section-title">Current business status</h2>
+        <div class="risk-banner" id="riskBanner">
+          <span id="riskLabel"></span>
+        </div>
+        <div class="summary-strip">
+          <div class="summary-item"><span class="summary-label">Risk probability</span><span class="summary-value" id="riskProb">0%</span></div>
+        </div>
+
+        <h2 class="section-title">What did the system notice?</h2>
+        <ul class="warning-list" id="warningList"></ul>
+
+        <p class="fine-print">This risk assessment is a proof-of-concept based on a model trained on synthetic data.</p>
+      </div>
+    </section>
+
+    <!-- ============ SUPPORT ============ -->
+    <section class="leaf" id="page-support">
+      <p class="eyebrow">प्रकरण ५ · Coming next</p>
+      <h1 class="hero-title hero-title--small">Support &amp; Opportunities</h1>
+
+      <div class="callout">This feature is planned for the next stage of the project.</div>
+
+      <p class="body-text">
+        After sufficient business history is collected (roughly 3–6 months),
+        Swayam Lakshmi aims to build a business profile and surface potentially
+        relevant:
+      </p>
+      <ul class="plain-list">
+        <li>Government schemes</li>
+        <li>Loans</li>
+        <li>Financial support</li>
+        <li>Training opportunities</li>
+      </ul>
+
+      <div class="callout callout--warn">
+        Recommendations should be based on verified official eligibility
+        criteria and updated scheme information.
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
