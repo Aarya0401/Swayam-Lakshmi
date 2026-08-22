@@ -1,0 +1,490 @@
+PROMPT 1 — Claude should first understand the existing project
+You are working on an existing Flask project called Swayam Lakshmi.
+
+IMPORTANT:
+Do NOT modify any existing HTML structure, CSS styling, colors, layout, typography, components, or JavaScript behavior unless I explicitly ask you to.
+
+The existing frontend UI is already designed and must be preserved.
+
+First, inspect the entire project before making any changes.
+
+Understand:
+1. app.py
+2. templates/
+3. static/css/
+4. static/js/
+5. data/
+6. model/
+7. business_risk_model.pkl
+8. business_type_encoder.pkl
+9. business_records.csv
+10. business_records_seed.csv
+11. requirements.txt
+
+The current backend already:
+- loads a RandomForestClassifier
+- loads a business-type encoder
+- stores business records in CSV
+- calculates revenue
+- calculates expenses
+- calculates profit
+- calculates profit margin
+- calculates unsold rate
+- performs feature engineering
+- performs business-risk prediction
+- exposes Flask JSON APIs
+
+Do NOT rewrite the existing model.
+Do NOT retrain the model.
+Do NOT redesign the frontend.
+
+Your first task is ONLY to analyze the project and report:
+- current architecture
+- current frontend files
+- current backend functionality
+- model inputs
+- API endpoints
+- dependencies
+- possible bugs
+- what needs to be added for voice input, OCR, ESP32-S3 and ESP32-CAM integration.
+
+Do not modify files yet.
+
+
+
+
+
+-----------------------------------------------------------------------------------
+PROMPT 2 — Create the backend architecture
+
+Now implement the backend architecture for Swayam Lakshmi.
+
+IMPORTANT:
+Preserve the existing frontend UI exactly.
+Do not redesign or replace templates, CSS, or JavaScript.
+Do not remove existing API behavior.
+
+Create these backend modules:
+
+services/
+    transaction_service.py
+    speech_service.py
+    ocr_service.py
+    feature_service.py
+    risk_service.py
+    recommendation_service.py
+
+routes/
+    transaction_routes.py
+    hardware_routes.py
+    risk_routes.py
+    upload_routes.py
+
+utils/
+    validators.py
+    file_utils.py
+    response_utils.py
+
+The existing app.py should remain functional.
+
+Move business logic out of app.py carefully without changing the current behavior.
+
+The existing Random Forest model and encoder must continue to be used.
+
+Do not retrain or replace the model.
+
+Do not modify the UI.
+
+After implementation:
+1. run the Flask application
+2. test every existing endpoint
+3. verify risk assessment
+4. verify CSV storage
+5. report every file changed
+6. report any compatibility issue.
+
+--------------------------------------------------------------------------------------------------------------------------
+
+PROMPT 3 — Voice transaction system
+
+
+Implement the voice transaction pipeline for Swayam Lakshmi.
+
+IMPORTANT:
+Do not modify the existing UI design.
+
+Architecture:
+
+Audio
+→ Speech-to-text
+→ Transaction text
+→ Transaction extraction
+→ Validation
+→ Structured transaction
+→ CSV storage
+→ Risk assessment
+
+Create or complete:
+
+services/speech_service.py
+services/transaction_service.py
+
+Add API support:
+
+POST /api/speech
+
+The endpoint should accept an audio file.
+
+The speech service should convert the audio into text.
+
+The transaction service should extract relevant business information from the text.
+
+Expected information may include:
+- business_type
+- quantity_produced
+- quantity_sold
+- selling_price
+- revenue
+- expenses
+- profit
+
+Do not invent missing values.
+Return missing fields clearly.
+
+Reuse the existing transaction calculations wherever possible.
+
+Do not change the Random Forest model.
+
+Do not redesign the frontend.
+
+Initially make this work with uploaded audio files so it can be tested before connecting the physical ESP32-S3.
+
+Include clear error handling.
+
+
+--------------------------------------------------------------------------------------------------------------------------
+
+PROMPT 4 — OCR system
+Implement the OCR pipeline for Swayam Lakshmi.
+
+IMPORTANT:
+Do not change the existing UI design.
+
+Architecture:
+
+Image
+→ OCR
+→ extracted text
+→ transaction parser
+→ validation
+→ structured transaction
+→ CSV
+→ risk assessment
+
+Create:
+
+services/ocr_service.py
+
+Add:
+
+POST /api/ocr
+
+The endpoint should accept an uploaded image.
+
+The OCR service should extract text from the image.
+
+Pass the extracted text to the existing transaction extraction logic.
+
+Do not duplicate transaction parsing logic.
+
+Do not retrain the business-risk model.
+
+Initially test OCR using uploaded images.
+
+Return:
+- OCR text
+- extracted transaction fields
+- validation errors if any
+
+Do not modify existing frontend styling.
+
+---------------------------------------------------------------------------------------------------------
+
+PROMPT 5 — Hardware API
+
+Implement hardware communication endpoints for Swayam Lakshmi.
+
+IMPORTANT:
+The INMP441 and ESP32-CAM are physical hardware components.
+They are NOT simulated components in Cirkit Designer.
+
+The ESP32-S3 is the main controller.
+The ESP32-CAM is a separate camera board.
+
+Create hardware API endpoints:
+
+POST /api/hardware/audio
+POST /api/hardware/image
+GET /api/hardware/status
+
+/audio should accept audio data from the ESP32-S3.
+
+/image should accept image data from the ESP32-CAM.
+
+/status should report whether the application is running and ready to receive data.
+
+Do not require the microphone or camera to be simulated.
+
+The hardware communicates with the Flask application over Wi-Fi.
+
+Do not modify the existing frontend UI.
+
+Store incoming files temporarily in:
+
+uploads/audio/
+uploads/images/
+
+Add validation for file type and file size.
+
+Do not expose uploaded files unnecessarily.
+
+Return clear JSON responses.
+
+
+---------------------------------------------------------------------------------------------------------------------
+
+PROMPT 6 — Connect risk model
+
+
+Improve the risk-assessment architecture without changing the trained Random Forest model.
+
+The existing model is:
+
+business_risk_model.pkl
+
+The existing encoder is:
+
+business_type_encoder.pkl
+
+Preserve the existing feature engineering logic.
+
+Move feature engineering into:
+
+services/feature_service.py
+
+Move prediction logic into:
+
+services/risk_service.py
+
+The model currently uses the engineered business features already present in app.py.
+
+Do NOT retrain the model.
+
+Do NOT change the model's expected features.
+
+Do not change the frontend UI.
+
+Risk service should return:
+
+- prediction
+- probability
+- risk label
+- warnings
+- latest record
+
+Also make probability calculation robust by checking model.classes_ rather than assuming class index 1 is always the positive class.
+
+Run tests against existing CSV data before finishing.
+
+
+-----------------------------------------------------------------------------------------------------------------------------
+
+PROMPT 7 — Recommendations
+
+
+Create services/recommendation_service.py.
+
+The recommendation system should convert existing risk warnings into simple, understandable business recommendations.
+
+Examples:
+
+If expenses increased:
+→ "Review your recent expenses and identify unnecessary costs."
+
+If profit decreased:
+→ "Check whether selling price, sales volume, or expenses caused the decrease."
+
+If unsold stock increased:
+→ "Consider reducing production or improving sales of unsold products."
+
+If profit margin decreased:
+→ "Review material and operating costs."
+
+Do not make medical, financial-investment, or legally sensitive recommendations.
+
+Recommendations should be based only on available transaction data and detected warnings.
+
+Do not change the existing UI design.
+Return recommendations through the existing risk API in a backward-compatible way.
+
+
+------------------------------------------------------------------------------------------------------------------------------------
+
+PROMPT 8 — ESP32-S3
+
+
+Now create the ESP32-S3 firmware for Project Swayam Lakshmi.
+
+Hardware:
+- ESP32-S3
+- push button
+- OLED
+- INMP441 microphone
+
+The INMP441 is a real physical microphone, not a simulation component.
+
+The ESP32-S3 is the main controller.
+
+Behavior:
+
+Startup:
+OLED:
+"PROJECT LAKSHMI"
+"System Ready"
+
+Button press:
+OLED:
+"Listening..."
+
+The ESP32-S3 should capture audio from the INMP441.
+
+After recording:
+send the audio over Wi-Fi to:
+
+POST /api/hardware/audio
+
+The Flask server URL must be configurable.
+
+Handle:
+- Wi-Fi connection
+- recording start
+- recording end
+- upload
+- server response
+- errors
+
+Do not add camera functionality to this firmware.
+
+Do not invent GPIO pins.
+
+Use the exact GPIO configuration already established in the existing hardware diagram.
+
+Keep the OLED/button behavior simple and reliable.
+
+----------------------------------------------------------------------------------------------------
+
+
+PROMPT 9 — ESP32-CAM
+
+Create the ESP32-CAM firmware for Project Swayam Lakshmi.
+
+The ESP32-CAM is a separate board with its own camera.
+
+It communicates with the Flask application through Wi-Fi.
+
+Do not add another physical button unless explicitly requested.
+
+The main ESP32-S3 remains the primary user-control device.
+
+The ESP32-CAM should:
+1. connect to Wi-Fi
+2. initialize its camera
+3. wait for a capture command
+4. capture an image
+5. send the image to:
+
+POST /api/hardware/image
+
+The Flask server URL must be configurable.
+
+Use the exact ESP32-CAM board model and camera pin configuration from the hardware selected in the project.
+
+Do not invent camera pins.
+
+Do not modify the frontend UI.
+
+Return clear success/error information.
+
+----------------------------------------------------------------------------------------------------------------------------
+
+PROMPT 10 — Final integration
+
+Perform final integration testing of the Swayam Lakshmi system.
+
+Do NOT redesign the existing UI.
+
+Test these complete flows:
+
+FLOW 1:
+Manual transaction
+→ CSV
+→ feature engineering
+→ Random Forest
+→ risk assessment
+
+FLOW 2:
+Audio upload
+→ speech-to-text
+→ transaction extraction
+→ validation
+→ CSV
+→ risk assessment
+
+FLOW 3:
+Image upload
+→ OCR
+→ transaction extraction
+→ validation
+→ CSV
+→ risk assessment
+
+FLOW 4:
+ESP32-S3
+→ Wi-Fi
+→ Flask
+→ audio processing
+→ transaction
+→ risk
+
+FLOW 5:
+ESP32-CAM
+→ Wi-Fi
+→ Flask
+→ OCR
+→ transaction
+→ risk
+
+Verify:
+- existing UI still looks the same
+- existing APIs still work
+- model loads correctly
+- encoder loads correctly
+- CSV storage works
+- missing data is handled
+- invalid files are rejected
+- errors are returned clearly
+- no existing functionality is unnecessarily removed
+
+Do not retrain the Random Forest model.
+Do not replace the model.
+Do not redesign the frontend.
+
+At the end, provide:
+1. changed files
+2. new files
+3. APIs
+4. hardware setup
+5. commands to run the project
+6. remaining limitations.
+
+
