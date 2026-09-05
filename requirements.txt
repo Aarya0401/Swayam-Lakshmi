@@ -2,3 +2,11 @@ flask
 pandas
 scikit-learn
 joblib
+
+# Added for the voice transaction pipeline (PROMPT 3)
+SpeechRecognition
+pydub          # requires the ffmpeg binary on the host for non-WAV uploads
+
+# Added for the placeholder OCR service (future ESP32-CAM work)
+pytesseract    # requires the tesseract-ocr binary on the host
+Pillow

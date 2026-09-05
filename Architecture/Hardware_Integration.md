@@ -1265,3 +1265,33 @@ The finished Swayam Lakshmi prototype should prove one simple idea:
 voice or camera input, without needing to manually enter complex data,
 and the system should convert that information into useful business-risk
 insights.**
+
+
+| Component              | Module Pin | ESP32-S3 Connection         | Details                                                        |
+| ---------------------- | ---------- | --------------------------- | -------------------------------------------------------------- |
+| **Push Button**        | Pin 1      | **GPIO 4**                  | Configured as `INPUT_PULLUP`; button press reads **LOW**       |
+| **Push Button**        | Pin 2      | **GND**                     | Common ground                                                  |
+| **OLED Display (I2C)** | VDD        | **3.3V**                    | Power supply                                                   |
+| **OLED Display (I2C)** | GND        | **GND**                     | Ground                                                         |
+| **OLED Display (I2C)** | SDA        | **GPIO 8**                  | I2C data line                                                  |
+| **OLED Display (I2C)** | SCL / SCK  | **GPIO 9**                  | I2C clock line                                                 |
+| **INMP441 Microphone** | VDD        | **3.3V**                    | Microphone power                                               |
+| **INMP441 Microphone** | GND        | **GND**                     | Ground                                                         |
+| **INMP441 Microphone** | WS / LRCLK | **GPIO 16**                 | I2S Word Select / Left-Right Clock                             |
+| **INMP441 Microphone** | SD         | **GPIO 17**                 | I2S audio data output                                          |
+| **INMP441 Microphone** | SCK / BCLK | **GPIO 15**                 | I2S Bit Clock                                                  |
+| **INMP441 Microphone** | L/R        | **GND**                     | Selects the microphone channel configuration used in our setup |
+| **ESP32-S3**           | 3.3V       | OLED + INMP441 VDD          | Common 3.3V power rail                                         |
+| **ESP32-S3**           | GND        | Button + OLED + INMP441 GND | All components must share a common ground                      |
+
+
+| Function         | GPIO        |
+| ---------------- | ----------- |
+| Push Button      | **GPIO 4**  |
+| OLED SDA         | **GPIO 8**  |
+| OLED SCL         | **GPIO 9**  |
+| INMP441 SCK/BCLK | **GPIO 15** |
+| INMP441 WS/LRCLK | **GPIO 16** |
+| INMP441 SD       | **GPIO 17** |
+
+
