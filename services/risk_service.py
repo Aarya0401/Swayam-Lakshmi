@@ -61,6 +61,35 @@ def _risk_label(prediction):
     return "At Risk" if prediction == POSITIVE_CLASS_LABEL else "Stable"
 
 
+# Turns the raw probability into a 3-band signal instead of trusting the
+# hard 0/1 prediction as the headline. Why: the model's training data
+# (see model/generate_data.py) intentionally has irreducible label noise
+# and gradual, probabilistic risk transitions rather than a clean
+# threshold — so a probability of, say, 0.55 and 0.95 both round to
+# "at risk" under model.predict(), but they are not the same level of
+# confidence and shouldn't be presented as if they were. The bands below
+# are a deliberately coarse, honest summary of that probability instead.
+RISK_BANDS = [
+    (0.35, "stable"),
+    (0.65, "watch"),
+    (1.01, "at_risk"),
+]
+
+
+def _band_from_probability(probability):
+    for threshold, label in RISK_BANDS:
+        if probability < threshold:
+            return label
+    return "at_risk"
+
+
+BAND_COPY = {
+    "stable": "Looks stable",
+    "watch": "Worth keeping an eye on",
+    "at_risk": "Early risk signal",
+}
+
+
 def assess_latest_record():
     """Same behaviour as the original api_risk_assessment() route body
     (plus the class-index fix above and a risk_label/recommendations
@@ -74,10 +103,18 @@ def assess_latest_record():
       {"status": "ok",
        "prediction": 0|1,
        "risk_label": "Stable" | "At Risk",
+       "band": "stable" | "watch" | "at_risk",
+       "band_label": human-readable string for `band`,
        "probability": float,
        "warnings": [...],
        "recommendations": [...],
        "latest_record": {...}}
+
+    "prediction"/"risk_label" are kept for backward compatibility with
+    anything still reading the old binary field — "band"/"band_label"
+    are the new, preferred fields and are what the frontend now reads.
+    See the RISK_BANDS comment above for why a 3-band summary replaced
+    the hard binary as the primary signal.
     """
     df = load_records()
 
@@ -97,6 +134,8 @@ def assess_latest_record():
     positive_idx = _positive_class_index(model)
     probability = float(probabilities[positive_idx])
 
+    band = _band_from_probability(probability)
+
     previous = df.iloc[-2]
     warnings = []
 
@@ -113,6 +152,8 @@ def assess_latest_record():
         "status": "ok",
         "prediction": prediction,
         "risk_label": _risk_label(prediction),
+        "band": band,
+        "band_label": BAND_COPY[band],
         "probability": probability,
         "warnings": warnings,
         "recommendations": recommendations_from_warnings(warnings),

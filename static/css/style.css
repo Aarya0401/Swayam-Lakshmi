@@ -578,6 +578,11 @@ select:focus,
   color: var(--leaf);
 }
 
+.risk-banner.is-watch {
+  background: rgba(217, 154, 43, 0.14);
+  color: var(--turmeric-deep);
+}
+
 .risk-banner.is-at-risk {
   background: rgba(193, 80, 46, 0.12);
   color: var(--terracotta);

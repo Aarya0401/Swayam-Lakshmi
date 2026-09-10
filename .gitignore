@@ -4,3 +4,5 @@ __pycache__/
 venv/
 .env
 .vscode/
+business_records.csv
+business_records_seed.csv

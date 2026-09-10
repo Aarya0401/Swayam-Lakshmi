@@ -1,7 +1,7 @@
 import pandas as pd
 import joblib
 
-from sklearn.ensemble import RandomForestClassifier
+from xgboost import XGBClassifier
 from sklearn.preprocessing import LabelEncoder
 
 # Load data
@@ -37,9 +37,17 @@ X["business_type"] = encoder.fit_transform(
 )
 
 # Train final model on all available synthetic data
-model = RandomForestClassifier(
+# Switched from RandomForestClassifier to XGBClassifier — benchmarked
+# against Random Forest, Logistic Regression, and LightGBM in
+# compare_models.py, and XGBoost won on every metric, especially recall
+# on the at-risk class, which is the number that matters most for this
+# use case (catching real at-risk businesses, not just overall accuracy).
+model = XGBClassifier(
     n_estimators=200,
-    random_state=42
+    max_depth=4,
+    learning_rate=0.1,
+    random_state=42,
+    eval_metric="logloss"
 )
 
 model.fit(X, y)
@@ -51,5 +59,5 @@ joblib.dump(model, "../business_risk_model.pkl")
 joblib.dump(encoder, "../business_type_encoder.pkl")
 
 print("Model saved successfully!")
-print("business_risk_model.pkl")
+print("business_risk_model.pkl (now XGBoost)")
 print("business_type_encoder.pkl")

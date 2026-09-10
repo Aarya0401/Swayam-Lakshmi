@@ -194,25 +194,31 @@ async function loadRiskAssessment() {
 
   content.hidden = false;
 
-  const banner = document.getElementById("riskBanner");
-  const label = document.getElementById("riskLabel");
-
-  if (data.prediction === 0) {
-    banner.className = "risk-banner is-stable";
-    label.textContent = "🟢 Stable Business Pattern";
-  } else {
-    banner.className = "risk-banner is-at-risk";
-    label.textContent = "🔴 At-Risk Business Pattern";
-  }
-
-  document.getElementById("riskProb").textContent = (data.probability * 100).toFixed(1) + "%";
-
+  // Warnings first — the transparent, rule-based signal is the
+  // primary thing shown, the model's band is secondary context.
   const list = document.getElementById("warningList");
   if (data.warnings.length === 0) {
     list.innerHTML = "<li>No major negative changes were detected compared with the previous record.</li>";
   } else {
     list.innerHTML = data.warnings.map(w => `<li>${w}</li>`).join("");
   }
+
+  // Model output is a 3-band early signal (band/band_label from the
+  // backend), not a hard yes/no — a borderline probability shouldn't
+  // be shown with the same confidence as a clear-cut one.
+  const banner = document.getElementById("riskBanner");
+  const label = document.getElementById("riskLabel");
+
+  const BAND_EMOJI = { stable: "🟢", watch: "🟡", at_risk: "🔴" };
+  const BAND_CLASS = { stable: "is-stable", watch: "is-watch", at_risk: "is-at-risk" };
+
+  const band = data.band || (data.prediction === 0 ? "stable" : "at_risk"); // fallback if an older payload shape ever shows up
+  const bandLabel = data.band_label || (data.prediction === 0 ? "Stable Business Pattern" : "At-Risk Business Pattern");
+
+  banner.className = "risk-banner " + (BAND_CLASS[band] || "is-watch");
+  label.textContent = `${BAND_EMOJI[band] || "🟡"} ${bandLabel}`;
+
+  document.getElementById("riskProb").textContent = (data.probability * 100).toFixed(0) + "%";
 }
 
 // ============================================================

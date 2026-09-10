@@ -2,6 +2,7 @@ flask
 pandas
 scikit-learn
 joblib
+xgboost        # business_risk_model.pkl is now an XGBClassifier (see model/save_model.py)
 
 # Added for the voice transaction pipeline (PROMPT 3)
 SpeechRecognition
