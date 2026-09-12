@@ -41,34 +41,42 @@
 
     <!-- ============ HOME ============ -->
     <section class="leaf is-active" id="page-home">
-      <p class="eyebrow">प्रकरण १ · A digital khata for home-run food businesses</p>
-      <h1 class="hero-title">Swayam Lakshmi</h1>
-      <p class="hero-sub">A simple digital business assistant for women-led food enterprises across Maharashtra.</p>
+      <div class="home-layout">
+        <div class="home-layout__text">
+          <p class="eyebrow">प्रकरण १ · A digital khata for home-run food businesses</p>
+          <h1 class="hero-title">Swayam Lakshmi</h1>
+          <p class="hero-sub">A simple digital business assistant for women-led food enterprises across Maharashtra.</p>
 
-      <p class="body-text">
-        Swayam Lakshmi helps small food businesses record their daily or weekly
-        activity, understand revenue and profit at a glance, and get an early
-        signal when a business pattern starts looking risky — the way a trusted
-        <em>hisheb-nis</em> (accountant) might flag it while going through the khata.
-      </p>
+          <p class="body-text">
+            Swayam Lakshmi helps small food businesses record their daily or weekly
+            activity, understand revenue and profit at a glance, and get an early
+            signal when a business pattern starts looking risky — the way a trusted
+            <em>hisheb-nis</em> (accountant) might flag it while going through the khata.
+          </p>
 
-      <div class="callout">
-        This is a working prototype. Numbers are entered by the business owner
-        (by voice or by hand) and the risk model is trained on synthetic
-        proof-of-concept data — treat its signal as a nudge to look closer, not
-        as financial advice.
-      </div>
+          <div class="callout">
+            This is a working prototype. Numbers are entered by the business owner
+            (by voice or by hand) and the risk model is trained on synthetic
+            proof-of-concept data — treat its signal as a nudge to look closer, not
+            as financial advice.
+          </div>
 
-      <div class="flow">
-        <div class="flow__step"><span>१</span>Record activity — by voice or by hand</div>
-        <div class="flow__arrow">↓</div>
-        <div class="flow__step"><span>२</span>Track revenue &amp; expenses</div>
-        <div class="flow__arrow">↓</div>
-        <div class="flow__step"><span>३</span>See profit, automatically</div>
-        <div class="flow__arrow">↓</div>
-        <div class="flow__step"><span>४</span>Model checks the trend</div>
-        <div class="flow__arrow">↓</div>
-        <div class="flow__step"><span>५</span>Early flag on business risk</div>
+          <div class="flow">
+            <div class="flow__step"><span>१</span>Record activity — by voice or by hand</div>
+            <div class="flow__arrow">↓</div>
+            <div class="flow__step"><span>२</span>Track revenue &amp; expenses</div>
+            <div class="flow__arrow">↓</div>
+            <div class="flow__step"><span>३</span>See profit, automatically</div>
+            <div class="flow__arrow">↓</div>
+            <div class="flow__step"><span>४</span>Model checks the trend</div>
+            <div class="flow__arrow">↓</div>
+            <div class="flow__step"><span>५</span>Early flag on business risk</div>
+          </div>
+        </div>
+
+        <div class="home-layout__image">
+          <img src="{{ url_for('static', filename='img/home-hero.png') }}" alt="Illustration of a hand holding a rupee coin connected to a ledger, grain, and coins — representing tracking a small food business's finances." loading="eager">
+        </div>
       </div>
     </section>
 
