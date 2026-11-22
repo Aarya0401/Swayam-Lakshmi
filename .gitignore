@@ -6,3 +6,6 @@ venv/
 .vscode/
 business_records.csv
 business_records_seed.csv
+*.mp4
+Architecture/
+uploads_tmp/*
