@@ -26,13 +26,16 @@ used exactly as before (see services/feature_service.py and
 services/risk_service.py) — nothing about the model or the frontend
 templates/CSS/JS has changed.
 """
+import threading
+
 from flask import Flask, jsonify, render_template
 
 from routes.hardware_routes import hardware_bp
+from routes.demo_routes import demo_bp
 from routes.risk_routes import risk_bp
 from routes.transaction_routes import transaction_bp
 from routes.upload_routes import upload_bp
-from services import feature_service
+from services import feature_service, risk_service
 from utils.file_utils import (
     MAX_AUDIO_UPLOAD_BYTES,
     MAX_IMAGE_UPLOAD_BYTES,
@@ -73,6 +76,20 @@ def create_app():
     app.register_blueprint(risk_bp)
     app.register_blueprint(upload_bp)
     app.register_blueprint(hardware_bp)
+    app.register_blueprint(demo_bp)
+
+    # Load the risk model in the background so the server starts at once.
+    # Loading XGBoost can take several seconds (longer the first time on
+    # some Windows laptops), and blocking startup made the app look frozen.
+    def _warm_up():
+        try:
+            print("Loading the risk model in the background...", flush=True)
+            risk_service.get_model()
+            print("Risk model ready.", flush=True)
+        except Exception as exc:
+            print("Could not preload the risk model:", exc, flush=True)
+
+    threading.Thread(target=_warm_up, daemon=True).start()
 
     return app
 

@@ -18,13 +18,21 @@ def api_business_types():
 
 @transaction_bp.route("/api/records", methods=["GET"])
 def api_get_records():
-    df = transaction_service.get_all_records()
+    business_id = request.args.get("business_id")
+    if not business_id:
+        return jsonify({"error": "business_id is required."}), 400
+
+    df = transaction_service.get_all_records(business_id)
     return jsonify(df.to_dict(orient="records"))
 
 
 @transaction_bp.route("/api/records", methods=["POST"])
 def api_add_record():
     payload = request.get_json(force=True)
+
+    business_id = payload.get("business_id")
+    if not business_id:
+        return jsonify({"error": "business_id is required."}), 400
 
     # Intentionally kept as the exact original inline validation (same
     # exception types, same error message/status) rather than routed
@@ -43,7 +51,7 @@ def api_add_record():
         return jsonify({"error": f"Unknown business type: {business_type}"}), 400
 
     record = transaction_service.compute_derived_fields(
-        business_type, quantity_produced, quantity_sold, selling_price, expenses
+        business_id, business_type, quantity_produced, quantity_sold, selling_price, expenses
     )
     transaction_service.persist_record(record)
 

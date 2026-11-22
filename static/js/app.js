@@ -1,4 +1,27 @@
 // ============================================================
+// Business identity (phone number) — separates one business's
+// records from another's when this app is shared by many users.
+//
+// NOTE: this is identity, not security — anyone who types in a phone
+// number they know can see that business's data. Fine for a prototype,
+// not sufficient for a real deployment with real financial data.
+// ============================================================
+
+function getBusinessId() {
+  let id = localStorage.getItem("swayamLakshmiBusinessId");
+  while (!id) {
+    id = prompt(t("prompt_phone"));
+    if (id) {
+      id = id.trim();
+      localStorage.setItem("swayamLakshmiBusinessId", id);
+    }
+  }
+  return id;
+}
+
+const BUSINESS_ID = getBusinessId();
+
+// ============================================================
 // Navigation
 // ============================================================
 
@@ -6,11 +29,13 @@ const tabs = document.querySelectorAll(".tab");
 const leaves = document.querySelectorAll(".leaf");
 
 function goToPage(pageId) {
+  window.scrollTo(0, 0);
   tabs.forEach(t => t.classList.toggle("is-active", t.dataset.page === pageId));
   leaves.forEach(l => l.classList.toggle("is-active", l.id === `page-${pageId}`));
 
   if (pageId === "dashboard") loadDashboard();
   if (pageId === "risk") loadRiskAssessment();
+  if (pageId === "home") loadHome();
 }
 
 tabs.forEach(tab => {
@@ -25,7 +50,9 @@ async function loadBusinessTypes() {
   const res = await fetch("/api/business-types");
   const types = await res.json();
   const select = document.getElementById("businessType");
-  select.innerHTML = types.map(t => `<option value="${t}">${t}</option>`).join("");
+  const keep = select.value;
+  select.innerHTML = types.map(ty => `<option value="${ty}">${btLabel(ty)}</option>`).join("");
+  if (keep) select.value = keep;
 }
 
 // ============================================================
@@ -60,6 +87,7 @@ document.getElementById("entryForm").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const payload = {
+    business_id: BUSINESS_ID,
     business_type: document.getElementById("businessType").value,
     quantity_produced: qProduced.value,
     quantity_sold: qSold.value,
@@ -79,11 +107,11 @@ document.getElementById("entryForm").addEventListener("submit", async (e) => {
 
     if (!res.ok) throw new Error(data.error || "Could not save record.");
 
-    msg.textContent = "Business activity saved successfully!";
+    msg.textContent = t("saved_ok");
     msg.classList.remove("is-error");
     msg.hidden = false;
   } catch (err) {
-    msg.textContent = err.message;
+    msg.textContent = t("save_fail");
     msg.classList.add("is-error");
     msg.hidden = false;
   }
@@ -97,8 +125,9 @@ let revenueChartInstance = null;
 let profitChartInstance = null;
 
 async function loadDashboard() {
-  const res = await fetch("/api/records");
+  const res = await fetch("/api/records?business_id=" + encodeURIComponent(BUSINESS_ID));
   const records = await res.json();
+  document.getElementById("dashLoading").hidden = true;
 
   const empty = document.getElementById("dashboardEmpty");
   const content = document.getElementById("dashboardContent");
@@ -117,8 +146,26 @@ async function loadDashboard() {
   document.getElementById("dashExpenses").textContent = formatRupee(latest.expenses);
   document.getElementById("dashProfit").textContent = formatRupee(latest.profit);
 
+  renderPlainSummary(records);
   renderTable(records);
   renderCharts(records);
+}
+
+// A one-line, plain-language takeaway instead of asking the reader to
+// interpret a chart or table themselves.
+function renderPlainSummary(records) {
+  const el = document.getElementById("dashSummary");
+  const latest = records[records.length - 1];
+  let text;
+  if (records.length < 2) {
+    text = t("sum_single", { p: formatRupee(latest.profit) });
+  } else {
+    const diff = latest.profit - records[records.length - 2].profit;
+    const key = diff > 0 ? "sum_up" : diff < 0 ? "sum_down" : "sum_same";
+    text = t(key, { p: formatRupee(latest.profit), d: formatRupee(Math.abs(diff)) });
+  }
+  el.textContent = text;
+  SPEECH.dash = text;
 }
 
 function renderTable(records) {
@@ -126,7 +173,7 @@ function renderTable(records) {
   const columns = Object.keys(records[0]);
 
   table.querySelector("thead tr").innerHTML =
-    columns.map(c => `<th>${c.replace(/_/g, " ")}</th>`).join("");
+    columns.map(c => `<th>${colLabel(c)}</th>`).join("");
 
   table.querySelector("tbody").innerHTML = records.map(r =>
     `<tr>${columns.map(c => {
@@ -171,15 +218,48 @@ function renderCharts(records) {
     data: { labels, datasets: [{ data: profit, borderColor: "#4F6B3E", backgroundColor: "rgba(79,107,62,0.15)", fill: true, tension: 0.3 }] },
     options: commonOpts,
   });
+
+  document.getElementById("revenueCaption").textContent = trendCaption(revenue, t("revenue"));
+  document.getElementById("profitCaption").textContent = trendCaption(profit, t("profit"));
+}
+
+// Turns a series of numbers into one plain sentence instead of leaving
+// the reader to interpret the line shape themselves.
+function trendCaption(series, label) {
+  const first = series[0];
+  const last = series[series.length - 1];
+  const diff = last - first;
+  if (Math.abs(diff) < 0.01 * Math.max(first, 1)) return t("cap_same", { l: label });
+  return t(diff > 0 ? "cap_rise" : "cap_drop", { l: label });
+}
+
+const toggleTableBtn = document.getElementById("toggleTableBtn");
+if (toggleTableBtn) {
+  toggleTableBtn.addEventListener("click", () => {
+    const wrap = document.getElementById("tableWrap");
+    wrap.hidden = !wrap.hidden;
+    setToggleText();
+  });
 }
 
 // ============================================================
 // Risk Assessment
 // ============================================================
 
+// Plain-language "what this means" + icon for each known warning
+// string, so a reader isn't left to guess why a flagged change matters.
+const WARNING_ICONS = {
+  "Profit has decreased compared with the previous record.": ["💰", "w_profit"],
+  "Expenses have increased.": ["📈", "w_expense"],
+  "Unsold stock has increased.": ["📦", "w_unsold"],
+  "Profit margin has decreased.": ["📉", "w_margin"],
+};
+const BAND_FACE = { stable: "🙂", watch: "😐", at_risk: "😟" };
+
 async function loadRiskAssessment() {
-  const res = await fetch("/api/risk-assessment");
+  const res = await fetch("/api/risk-assessment?business_id=" + encodeURIComponent(BUSINESS_ID));
   const data = await res.json();
+  document.getElementById("riskLoading").hidden = true;
 
   const empty = document.getElementById("riskEmpty");
   const needMore = document.getElementById("riskNeedMore");
@@ -194,31 +274,35 @@ async function loadRiskAssessment() {
 
   content.hidden = false;
 
-  // Warnings first — the transparent, rule-based signal is the
-  // primary thing shown, the model's band is secondary context.
+  // Each warning: an icon, a short title, and one plain sentence on why it matters.
   const list = document.getElementById("warningList");
+  const spoken = [];
   if (data.warnings.length === 0) {
-    list.innerHTML = "<li>No major negative changes were detected compared with the previous record.</li>";
+    list.innerHTML = `<li><span class="warn-icon">✅</span><div class="warn-text"><strong>${t("w_none")}</strong><span>${t("w_none_why")}</span></div></li>`;
+    spoken.push(t("w_none"));
   } else {
-    list.innerHTML = data.warnings.map(w => `<li>${w}</li>`).join("");
+    list.innerHTML = data.warnings.map(w => {
+      const [icon, key] = WARNING_ICONS[w] || ["⚠️", null];
+      const title = key ? t(key) : w;
+      const why = key ? t(key + "_why") : "";
+      spoken.push(title + ". " + why);
+      return `<li><span class="warn-icon">${icon}</span><div class="warn-text"><strong>${title}</strong><span>${why}</span></div></li>`;
+    }).join("");
   }
 
-  // Model output is a 3-band early signal (band/band_label from the
-  // backend), not a hard yes/no — a borderline probability shouldn't
-  // be shown with the same confidence as a clear-cut one.
-  const banner = document.getElementById("riskBanner");
-  const label = document.getElementById("riskLabel");
-
-  const BAND_EMOJI = { stable: "🟢", watch: "🟡", at_risk: "🔴" };
+  const band = data.band || (data.prediction === 0 ? "stable" : "at_risk");
   const BAND_CLASS = { stable: "is-stable", watch: "is-watch", at_risk: "is-at-risk" };
-
-  const band = data.band || (data.prediction === 0 ? "stable" : "at_risk"); // fallback if an older payload shape ever shows up
-  const bandLabel = data.band_label || (data.prediction === 0 ? "Stable Business Pattern" : "At-Risk Business Pattern");
-
-  banner.className = "risk-banner " + (BAND_CLASS[band] || "is-watch");
-  label.textContent = `${BAND_EMOJI[band] || "🟡"} ${bandLabel}`;
+  document.getElementById("riskBanner").className = "risk-banner " + (BAND_CLASS[band] || "is-watch");
+  document.getElementById("riskLabel").innerHTML = `<span class="face">${BAND_FACE[band] || "😐"}</span> ${t("band_" + band)}`;
 
   document.getElementById("riskProb").textContent = (data.probability * 100).toFixed(0) + "%";
+  document.getElementById("riskMarker").style.left = Math.min(100, Math.max(0, data.probability * 100)) + "%";
+
+  const tip = document.getElementById("actionTip");
+  tip.textContent = t("tip_" + band);
+  tip.className = "action-tip " + (band === "watch" ? "is-watch" : band === "at_risk" ? "is-at-risk" : "");
+
+  SPEECH.risk = [t("band_" + band), t("tip_" + band)].concat(spoken).join(". ");
 }
 
 // ============================================================
@@ -338,7 +422,7 @@ if (SpeechRecognitionAPI) {
   recognition.onstart = () => {
     isListening = true;
     micBtn.classList.add("is-listening");
-    micStatus.textContent = "Listening…";
+    micStatus.textContent = t("mic_listening");
   };
 
   recognition.onresult = (event) => {
@@ -352,13 +436,13 @@ if (SpeechRecognitionAPI) {
   };
 
   recognition.onerror = (event) => {
-    micStatus.textContent = `Error: ${event.error}. Try again or type manually.`;
+    micStatus.textContent = t("mic_error", { e: event.error });
   };
 
   recognition.onend = () => {
     isListening = false;
     micBtn.classList.remove("is-listening");
-    micStatus.textContent = lastTranscript ? "Stopped." : "Not listening";
+    micStatus.textContent = t(lastTranscript ? "mic_stopped" : "mic_idle");
   };
 
   micBtn.addEventListener("click", () => {
@@ -377,7 +461,7 @@ if (SpeechRecognitionAPI) {
 } else {
   micBtn.disabled = true;
   document.getElementById("micUnsupported").hidden = false;
-  micStatus.textContent = "Unsupported in this browser";
+  micStatus.textContent = t("mic_unsupported_short");
 }
 
 // ============================================================
@@ -386,3 +470,129 @@ if (SpeechRecognitionAPI) {
 
 loadBusinessTypes();
 updateSummary();
+
+
+// ============================================================
+// Home screen, sample data, empty states
+// ============================================================
+
+const SAMPLE_SCENARIOS = [
+  { id: "stable", emoji: "🟢", key: "sample_stable" },
+  { id: "watch", emoji: "🟡", key: "sample_watch" },
+  { id: "at_risk", emoji: "🔴", key: "sample_at_risk" },
+];
+
+function renderSampleButtons() {
+  document.querySelectorAll(".sample-buttons").forEach(box => {
+    box.innerHTML = SAMPLE_SCENARIOS.map(s =>
+      `<button type="button" data-scenario="${s.id}">${s.emoji} ${t(s.key)}</button>`).join("");
+    box.querySelectorAll("button").forEach(b =>
+      b.addEventListener("click", () => loadSample(b.dataset.scenario)));
+  });
+}
+
+async function loadSample(scenario) {
+  const existing = await (await fetch("/api/records?business_id=" + encodeURIComponent(BUSINESS_ID))).json();
+  if (existing.length > 0 && !confirm(t("confirm_sample"))) return;
+
+  const res = await fetch("/api/sample-data", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ business_id: BUSINESS_ID, scenario }),
+  });
+  if (!res.ok) { alert(t("alert_sample_fail")); return; }
+  goToPage("dashboard");
+}
+
+async function clearMyRecords() {
+  if (!confirm(t("confirm_clear"))) return;
+  await fetch("/api/reset", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ business_id: BUSINESS_ID }),
+  });
+  loadHome();
+}
+
+async function loadHome() {
+  const enc = encodeURIComponent(BUSINESS_ID);
+  document.getElementById("whoAmI").textContent = BUSINESS_ID;
+
+  const hour = new Date().getHours();
+  document.getElementById("greeting").textContent =
+    t(hour < 12 ? "greet_morning" : hour < 17 ? "greet_day" : "greet_eve") + " 🙏";
+
+  let records = [];
+  try { records = await (await fetch("/api/records?business_id=" + enc)).json(); }
+  catch (e) { return; }
+
+  const empty = document.getElementById("todayEmpty");
+  const stats = document.getElementById("todayStats");
+  if (!records.length) { empty.hidden = false; stats.hidden = true; SPEECH.home = t("today_empty"); return; }
+  empty.hidden = true; stats.hidden = false;
+
+  const last = records[records.length - 1];
+  const profitEl = document.getElementById("homeProfit");
+  profitEl.textContent = formatRupee(last.profit);
+  profitEl.classList.toggle("is-loss", last.profit < 0);
+
+  const deltaEl = document.getElementById("homeDelta");
+  if (records.length > 1) {
+    const diff = last.profit - records[records.length - 2].profit;
+    deltaEl.textContent = diff === 0 ? t("delta_same")
+      : t(diff > 0 ? "delta_up" : "delta_down", { d: formatRupee(Math.abs(diff)) });
+  } else {
+    deltaEl.textContent = t("delta_first");
+  }
+
+  const st = document.getElementById("homeStatus");
+  try {
+    const r = await (await fetch("/api/risk-assessment?business_id=" + enc)).json();
+    if (r.status === "ok") {
+      const emoji = { stable: "🟢", watch: "🟡", at_risk: "🔴" }[r.band] || "🟡";
+      const cls = { stable: "is-stable", watch: "is-watch", at_risk: "is-at-risk" }[r.band] || "";
+      st.className = "today__status " + cls;
+      st.textContent = BAND_FACE[r.band] + " " + t("band_" + r.band);
+    } else {
+      st.className = "today__status";
+      st.textContent = t("status_need_more");
+    }
+  } catch (e) { st.textContent = ""; }
+  SPEECH.home = [t("today_profit_label") + " " + profitEl.textContent, deltaEl.textContent, st.textContent].join(". ");
+}
+
+document.querySelectorAll("[data-goto]").forEach(b =>
+  b.addEventListener("click", () => goToPage(b.dataset.goto)));
+document.getElementById("changeId").addEventListener("click", () => {
+  localStorage.removeItem("swayamLakshmiBusinessId");
+  location.reload();
+});
+document.getElementById("clearData").addEventListener("click", clearMyRecords);
+
+renderSampleButtons();
+loadHome();
+
+
+// ============================================================
+// Language switch + spoken results
+// ============================================================
+function setToggleText() {
+  const w = document.getElementById("tableWrap"), b = document.getElementById("toggleTableBtn");
+  if (w && b) b.textContent = t(w.hidden ? "view_records" : "hide_records");
+}
+
+function refreshForLanguage() {
+  loadBusinessTypes();
+  renderSampleButtons();
+  loadHome();
+  const active = document.querySelector(".leaf.is-active");
+  if (active && active.id === "page-dashboard") loadDashboard();
+  if (active && active.id === "page-risk") loadRiskAssessment();
+}
+
+document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
+document.querySelectorAll("[data-speak]").forEach(b => {
+  if (!("speechSynthesis" in window)) { b.hidden = true; return; }
+  b.addEventListener("click", () => speakText(SPEECH[b.dataset.speak] || ""));
+});
+initLanguageUI();

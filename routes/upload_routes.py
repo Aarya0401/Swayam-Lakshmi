@@ -54,6 +54,10 @@ def api_speech():
     if audio_file.filename == "":
         return fail("No audio file was selected.", 400)
 
+    business_id = request.form.get("business_id")
+    if not business_id:
+        return fail("business_id is required.", 400)
+
     language = request.form.get("language", "mr-IN")
 
     try:
@@ -61,7 +65,7 @@ def api_speech():
     except SpeechServiceError as exc:
         return fail(exc.message, exc.status_code)
 
-    result = transaction_service.build_transaction_response(transcript)
+    result = transaction_service.build_transaction_response(transcript, business_id)
     result["source"] = "browser-audio"
     result["transcript"] = transcript
     return jsonify(result)
@@ -84,6 +88,10 @@ def api_ocr():
     if image_file.filename == "":
         return fail("No image file was selected.", 400)
 
+    business_id = request.form.get("business_id")
+    if not business_id:
+        return fail("business_id is required.", 400)
+
     try:
         saved_path = save_upload_temp(image_file, ALLOWED_IMAGE_EXTENSIONS)
     except ValueError as exc:
@@ -96,7 +104,7 @@ def api_ocr():
     finally:
         delete_file_quietly(saved_path)
 
-    result = transaction_service.build_transaction_response(ocr_text)
+    result = transaction_service.build_transaction_response(ocr_text, business_id)
     result["source"] = "browser-image"
     result["ocr_text"] = ocr_text
     return jsonify(result)

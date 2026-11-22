@@ -19,7 +19,7 @@ from utils.validators import ValidationError, parse_positive_float
 # ---------------------------------------------------------------------
 
 
-def compute_derived_fields(business_type, quantity_produced, quantity_sold, selling_price, expenses):
+def compute_derived_fields(business_id, business_type, quantity_produced, quantity_sold, selling_price, expenses):
     """Same formulas as the original /api/records POST handler."""
     quantity_unsold = max(quantity_produced - quantity_sold, 0)
     revenue = quantity_sold * selling_price
@@ -31,6 +31,7 @@ def compute_derived_fields(business_type, quantity_produced, quantity_sold, sell
     )
 
     return {
+        "business_id": business_id,
         "business_type": business_type,
         "quantity_produced": quantity_produced,
         "quantity_sold": quantity_sold,
@@ -50,8 +51,8 @@ def persist_record(record):
     return _save_record(record)
 
 
-def get_all_records():
-    return _load_records()
+def get_all_records(business_id):
+    return _load_records(business_id)
 
 
 # ---------------------------------------------------------------------
@@ -172,7 +173,7 @@ def validate_extracted_fields(fields):
     return errors
 
 
-def build_transaction_response(source_text):
+def build_transaction_response(source_text, business_id):
     """Shared pipeline: text (from either speech-to-text or OCR) ->
     extraction -> validation -> (if clean) compute + persist + risk
     assessment.
@@ -208,6 +209,7 @@ def build_transaction_response(source_text):
         }
 
     record = compute_derived_fields(
+        business_id,
         fields["business_type"],
         fields["quantity_produced"],
         fields["quantity_sold"],
@@ -215,7 +217,7 @@ def build_transaction_response(source_text):
         fields["expenses"],
     )
     persist_record(record)
-    risk = assess_latest_record()
+    risk = assess_latest_record(business_id)
 
     return {
         "status": "ok",

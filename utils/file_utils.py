@@ -33,8 +33,18 @@ HARDWARE_IMAGE_DIR = os.path.join(HARDWARE_UPLOAD_ROOT, "images")
 MAX_AUDIO_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB — generous for a short INMP441 clip
 MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024   # 8 MB — generous for an ESP32-CAM JPEG frame
 
-# Same schema as the original app.py COLUMNS constant.
+# business_id (the business owner's phone number) identifies WHICH
+# business a row belongs to, so multiple women sharing this one deployed
+# app don't see each other's records. See load_records()/save_record()/
+# reset_records() below.
+#
+# SECURITY NOTE: this is identity, not authentication — anyone who knows
+# or guesses a phone number can see that business's data. Acceptable for
+# a prototype aimed at a population that doesn't want to manage
+# passwords; NOT sufficient for a real deployment with real financial
+# data, and should not be mistaken for real access control.
 COLUMNS = [
+    "business_id",
     "business_type",
     "quantity_produced",
     "quantity_sold",
@@ -67,27 +77,38 @@ def ensure_hardware_dirs():
     os.makedirs(HARDWARE_IMAGE_DIR, exist_ok=True)
 
 
-def load_records():
-    """Read all stored business records. Identical to the original
-    app.py load_records()."""
+def load_records(business_id=None):
+    """Read stored business records, scoped to one business if
+    business_id is given — every route below always passes one. Called
+    with no business_id, returns everyone's records, which no route
+    should ever expose directly to a client."""
     ensure_data_file()
-    return pd.read_csv(DATA_FILE)
-
-
-def save_record(record):
-    """Append one record to business_records.csv and return the full
-    dataframe. Identical to the original app.py save_record()."""
-    df = load_records()
-    new_row = pd.DataFrame([record])
-    df = pd.concat([df, new_row], ignore_index=True)
-    df.to_csv(DATA_FILE, index=False)
+    df = pd.read_csv(DATA_FILE, dtype={"business_id": str})
+    if business_id is not None:
+        df = df[df["business_id"] == business_id].reset_index(drop=True)
     return df
 
 
-def reset_records():
-    """Wipe business_records.csv back to an empty sheet — same
-    behaviour as the original /api/reset."""
-    pd.DataFrame(columns=COLUMNS).to_csv(DATA_FILE, index=False)
+def save_record(record):
+    """Append one record to business_records.csv and return just THAT
+    business's records — record must already include a "business_id"
+    key."""
+    ensure_data_file()
+    df = pd.read_csv(DATA_FILE, dtype={"business_id": str})
+    new_row = pd.DataFrame([record])
+    df = pd.concat([df, new_row], ignore_index=True)
+    df.to_csv(DATA_FILE, index=False)
+    return df[df["business_id"] == record["business_id"]].reset_index(drop=True)
+
+
+def reset_records(business_id):
+    """Wipe only ONE business's records — everyone else's rows in the
+    shared CSV are left untouched (a global wipe would delete every
+    other business's data too, now that the file is shared)."""
+    ensure_data_file()
+    df = pd.read_csv(DATA_FILE, dtype={"business_id": str})
+    df = df[df["business_id"] != business_id]
+    df.to_csv(DATA_FILE, index=False)
 
 
 def allowed_file(filename, allowed_extensions):

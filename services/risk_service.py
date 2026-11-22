@@ -90,12 +90,11 @@ BAND_COPY = {
 }
 
 
-def assess_latest_record():
-    """Same behaviour as the original api_risk_assessment() route body
-    (plus the class-index fix above and a risk_label/recommendations
-    addition), moved into a service function so both the HTTP route
-    and the voice/OCR/hardware pipelines can trigger a risk check
-    right after a new record is saved.
+def assess_latest_record(business_id):
+    """Same behaviour as before, now scoped to ONE business's records —
+    business_id is required, since running this against everyone's
+    mixed records would produce a risk assessment based on unrelated
+    businesses' data.
 
     Returns one of:
       {"status": "no_data"}
@@ -116,7 +115,7 @@ def assess_latest_record():
     See the RISK_BANDS comment above for why a 3-band summary replaced
     the hard binary as the primary signal.
     """
-    df = load_records()
+    df = load_records(business_id)
 
     if len(df) == 0:
         return {"status": "no_data"}

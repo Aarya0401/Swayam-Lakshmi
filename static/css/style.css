@@ -16,7 +16,7 @@
   --rule: rgba(122, 35, 51, 0.22);
 
   --font-display: "Rozha One", serif;
-  --font-body: "Work Sans", sans-serif;
+  --font-body: "Work Sans", "Noto Sans Devanagari", "Nirmala UI", sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
 
   --radius: 4px;
@@ -252,7 +252,7 @@ body {
 
   .home-layout__image {
     position: static;
-    height: 320px;
+    height: 150px;
     order: -1;
   }
 }
@@ -637,6 +637,126 @@ select:focus,
 
 .warning-list li { margin-bottom: 6px; }
 
+/* ============================================================
+   Plain-language summary + chart captions (Dashboard)
+   ============================================================ */
+
+.plain-summary {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--maroon-deep);
+  background: var(--paper-dark);
+  border-radius: 10px;
+  padding: 14px 18px;
+  max-width: 640px;
+  margin: 0 0 18px;
+}
+
+.chart-caption {
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-style: italic;
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.toggle-table-btn {
+  display: block;
+  margin: 24px 0 10px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--maroon-deep);
+  background: var(--paper-dark);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.toggle-table-btn:hover { background: var(--paper); }
+
+/* ============================================================
+   Risk gauge (Risk Assessment)
+   ============================================================ */
+
+.risk-gauge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.risk-gauge { max-width: 420px; flex: 1 1 320px; }
+
+.risk-gauge__track {
+  position: relative;
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  overflow: visible;
+}
+
+.risk-gauge__zone {
+  flex: 1;
+  height: 100%;
+}
+.risk-gauge__zone--green { background: var(--leaf); border-radius: 7px 0 0 7px; }
+.risk-gauge__zone--yellow { background: var(--turmeric); }
+.risk-gauge__zone--red { background: var(--terracotta); border-radius: 0 7px 7px 0; }
+
+.risk-gauge__marker {
+  position: absolute;
+  top: -16px;
+  left: 0%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  color: var(--ink);
+  transition: left 0.4s ease;
+}
+
+.risk-gauge__labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 6px;
+}
+
+.action-tip {
+  font-size: 15px;
+  background: rgba(79, 107, 62, 0.09);
+  border-left: 3px solid var(--leaf);
+  padding: 12px 16px;
+  border-radius: 4px;
+  max-width: 640px;
+  margin: 0 0 20px;
+}
+.action-tip.is-watch { background: rgba(217, 154, 43, 0.12); border-left-color: var(--turmeric-deep); }
+.action-tip.is-at-risk { background: rgba(193, 80, 46, 0.1); border-left-color: var(--terracotta); }
+
+.warning-list-rich {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.warning-list-rich li {
+  display: flex;
+  gap: 12px;
+  background: var(--paper-dark);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.warning-list-rich .warn-icon { font-size: 18px; flex: none; }
+.warning-list-rich .warn-text strong { display: block; color: var(--maroon-deep); font-size: 14.5px; }
+.warning-list-rich .warn-text span { font-size: 13px; color: var(--ink-soft); }
+
 .plain-list {
   max-width: 500px;
   padding-left: 20px;
@@ -648,37 +768,86 @@ select:focus,
    Responsive
    ============================================================ */
 
+/* ============================================================
+   Home: today card, sample data, empty states
+   ============================================================ */
+[hidden] { display: none !important; }
+.tab__icon { display: none; }
+.today { background: var(--paper-dark); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin: 6px 0 22px; max-width: 560px; }
+.today__lead { margin: 0 0 14px; font-size: 16px; }
+.today__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.today__label { display: block; font-size: 12.5px; color: var(--ink-soft); }
+.today__value { font-family: var(--font-mono); font-size: 30px; font-weight: 600; color: var(--leaf); }
+.today__value.is-loss { color: var(--terracotta); }
+.today__delta { display: block; font-size: 13px; color: var(--ink-soft); }
+.today__status { font-weight: 600; padding: 8px 14px; border-radius: 999px; font-size: 14px; background: rgba(0,0,0,.05); }
+.today__status.is-stable { background: rgba(79,107,62,.14); color: var(--leaf); }
+.today__status.is-watch { background: rgba(217,154,43,.18); color: var(--turmeric-deep); }
+.today__status.is-at-risk { background: rgba(193,80,46,.14); color: var(--terracotta); }
+.btn--big { width: 100%; font-size: 17px; padding: 16px 22px; }
+.demo-box { max-width: 560px; margin-bottom: 22px; }
+.small-note { font-size: 13px; color: var(--ink-soft); margin: 6px 0; }
+.sample-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.sample-buttons button { font-family: var(--font-body); font-size: 13.5px; font-weight: 600; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; }
+.sample-buttons button:hover { border-color: var(--maroon); }
+.link-btn { all: unset; color: var(--maroon); text-decoration: underline; cursor: pointer; font-size: 13px; }
+.link-btn:focus-visible { outline: 2px solid var(--turmeric-deep); }
+.about { max-width: 560px; margin-bottom: 20px; }
+.about summary { cursor: pointer; font-weight: 600; color: var(--maroon-deep); padding: 8px 0; }
+.empty-state { background: var(--paper-dark); border: 1px dashed var(--rule); border-radius: 12px; padding: 20px; max-width: 560px; margin-bottom: 24px; }
+.empty-state__title { font-family: var(--font-display); font-size: 20px; color: var(--maroon-deep); margin: 0 0 6px; }
+.empty-state__actions { margin: 12px 0 6px; }
+
 @media (max-width: 860px) {
   .book { grid-template-columns: 1fr; }
 
   .tabs {
-    position: sticky;
-    top: 0;
-    height: auto;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 12px 8px;
-    z-index: 10;
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+    height: auto; flex-direction: row; justify-content: space-around; gap: 0;
+    overflow: visible; padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
+    z-index: 30; box-shadow: 0 -4px 18px rgba(0,0,0,.28);
   }
-
   .tabs__brand { display: none; }
-
   .tab {
-    padding: 10px 14px;
-    border-left: none;
-    border-bottom: 3px solid transparent;
-    white-space: nowrap;
+    flex: 1; flex-direction: column; align-items: center; gap: 2px;
+    padding: 7px 2px 6px; border-left: none; border-top: 3px solid transparent;
+    font-size: 11.5px; text-align: center; white-space: nowrap;
   }
+  .tab.is-active { border-left-color: transparent; border-top-color: var(--turmeric); }
+  .tab__icon { display: block; font-size: 20px; line-height: 1; }
+  .tab__num, .tab__long { display: none; }
 
-  .tab.is-active { border-left-color: transparent; border-bottom-color: var(--turmeric); }
-
-  .page { padding: 32px 20px 70px 34px; }
-  .page::before { left: 16px; }
-  .hero-title { font-size: 38px; }
+  .page { padding: 22px 18px calc(96px + env(safe-area-inset-bottom, 0px)) 26px; }
+  .page::before { left: 12px; }
+  .hero-title { font-size: 34px; }
   .field-grid { grid-template-columns: 1fr; }
   .chart-pair { grid-template-columns: 1fr; }
+  .field input, .field select { font-size: 16px; padding: 13px 12px; }
+  .entry-form .btn--primary { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom, 0px)); width: 100%; box-shadow: 0 6px 18px rgba(89,26,38,.35); z-index: 5; }
+  .sample-buttons button, .btn { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* On phones the hero illustration crops badly and pushes the actions down. */
+@media (max-width: 980px) {
+  .home-layout__image { display: none; }
+}
+
+/* ============================================================
+   Language bar, spoken results, faces
+   ============================================================ */
+.langbar { display: flex; gap: 6px; justify-content: flex-end; margin: 0 0 14px; max-width: 560px; }
+.langbar button { all: unset; cursor: pointer; padding: 7px 15px; border: 1px solid var(--rule); border-radius: 999px; font-size: 14px; color: var(--ink); background: var(--paper); }
+.langbar button[aria-pressed="true"] { background: var(--maroon); color: var(--paper); border-color: var(--maroon); }
+.langbar button:focus-visible { outline: 2px solid var(--turmeric-deep); outline-offset: 2px; }
+html[lang="mr"] .tab__num, html[lang="hi"] .tab__num { display: none; }
+.speak-btn { font-family: var(--font-body); font-size: 15px; font-weight: 600; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--maroon); background: var(--paper); color: var(--maroon-deep); cursor: pointer; margin: 8px 0; min-height: 44px; }
+.speak-btn:hover { background: var(--paper-dark); }
+.face { font-size: 34px; line-height: 1; vertical-align: middle; }
+.risk-banner { font-size: 19px; }
+.voice-more { margin: 0 0 12px; }
+.voice-more summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
+@media (max-width: 860px) { .langbar { max-width: none; } }

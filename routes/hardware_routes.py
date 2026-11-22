@@ -84,6 +84,10 @@ def hardware_audio():
     if audio_file.filename == "":
         return fail("No audio file was selected.", 400)
 
+    business_id = request.form.get("business_id")
+    if not business_id:
+        return fail("business_id is required.", 400)
+
     language = request.form.get("language", "mr-IN")
 
     try:
@@ -100,7 +104,7 @@ def hardware_audio():
     finally:
         delete_file_quietly(saved_path)
 
-    result = transaction_service.build_transaction_response(transcript)
+    result = transaction_service.build_transaction_response(transcript, business_id)
     result["source"] = "esp32-s3-audio"
     result["transcript"] = transcript
     return jsonify(result)
@@ -122,6 +126,10 @@ def hardware_image():
     if image_file.filename == "":
         return fail("No image file was selected.", 400)
 
+    business_id = request.form.get("business_id")
+    if not business_id:
+        return fail("business_id is required.", 400)
+
     try:
         saved_path = save_hardware_upload(
             image_file, HARDWARE_IMAGE_DIR, ALLOWED_IMAGE_EXTENSIONS, MAX_IMAGE_UPLOAD_BYTES
@@ -136,7 +144,7 @@ def hardware_image():
     finally:
         delete_file_quietly(saved_path)
 
-    result = transaction_service.build_transaction_response(ocr_text)
+    result = transaction_service.build_transaction_response(ocr_text, business_id)
     result["source"] = "esp32-cam-image"
     result["ocr_text"] = ocr_text
     return jsonify(result)

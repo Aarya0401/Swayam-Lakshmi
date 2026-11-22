@@ -69,6 +69,12 @@ uint16_t SERVER_PORT  = 5000;
 String   UPLOAD_PATH  = "/api/hardware/audio";
 String   LANGUAGE     = "mr-IN";          // matches the voice-entry default in the web UI
 
+// REQUIRED as of the multi-user update — the backend now rejects any
+// upload with no business_id, so every physical device needs its
+// owner's phone number set here before flashing. One device = one
+// business, so this is set once per unit, not per recording.
+String   BUSINESS_ID  = "9999900001";      // <-- this device's owner's phone number
+
 // ============================================================
 // GPIO PINS — from the hardware diagram, do not change without
 // re-checking the diagram
@@ -246,6 +252,9 @@ bool uploadAudio(size_t sampleCount, String &responseOut, int &statusOut) {
 
   const String boundary = "----SwayamLakshmiBoundary7MA4YWxk";
   String bodyStart =
+    "--" + boundary + "\r\n" +
+    "Content-Disposition: form-data; name=\"business_id\"\r\n\r\n" +
+    BUSINESS_ID + "\r\n" +
     "--" + boundary + "\r\n" +
     "Content-Disposition: form-data; name=\"language\"\r\n\r\n" +
     LANGUAGE + "\r\n" +
