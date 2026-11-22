@@ -9,6 +9,7 @@ from google.oauth2.service_account import Credentials
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_FILE = os.path.join(BASE_DIR, "business_records.csv")
 MODEL_PATH = os.path.join(BASE_DIR, "business_risk_model.pkl")
+ENCODER_PATH = os.path.join(BASE_DIR, "business_type_encoder.pkl")  # <-- ADD THIS LINE HERE
 UPLOAD_DIR = os.path.join(BASE_DIR, "uploads_tmp")
 HARDWARE_AUDIO_DIR = os.path.join(BASE_DIR, "uploads", "audio")
 HARDWARE_IMAGE_DIR = os.path.join(BASE_DIR, "uploads", "images")
