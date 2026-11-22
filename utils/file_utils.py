@@ -55,11 +55,12 @@ def _get_worksheet():
     sheet_id = os.environ.get("GOOGLE_SHEET_ID")
     if not creds_json or not sheet_id:
         return None
-    scopes = ["https://googleapis.com"]
-    creds = Credentials.from_service_account_info(json.loads(creds_json), scopes=scopes)
-    client = gspread.authorize(creds)
+    info = json.loads(creds_json)
+    client = gspread.service_account_from_dict(
+        info,
+        scopes=["https://www.googleapis.com/auth/spreadsheets"],
+    )
     return client.open_by_key(sheet_id).sheet1
-
 
 def _read_all_df():
     """Load the full ledger as a DataFrame from Google Sheets (or fallback CSV)."""
