@@ -69,9 +69,11 @@ def _risk_label(prediction):
 # "at risk" under model.predict(), but they are not the same level of
 # confidence and shouldn't be presented as if they were. The bands below
 # are a deliberately coarse, honest summary of that probability instead.
+# Bands for business_risk_model_v2 (see models/model_meta_v2.json -> risk_bands):
+#   below the tuned alert level = stable; alert level to 0.5 = watch; 0.5 and above = at risk.
 RISK_BANDS = [
-    (0.35, "stable"),
-    (0.65, "watch"),
+    (0.29, "stable"),
+    (0.5, "watch"),
     (1.01, "at_risk"),
 ]
 
@@ -127,11 +129,10 @@ def assess_latest_record(business_id):
     features = prepare_features(latest_record, df)
 
     model = get_model()
-    prediction = int(model.predict(features)[0])
-
     probabilities = model.predict_proba(features)[0]
     positive_idx = _positive_class_index(model)
     probability = float(probabilities[positive_idx])
+    prediction = int(probability >= 0.5)   # same 0.5 cut as the at-risk band, so label and band always agree
 
     band = _band_from_probability(probability)
 

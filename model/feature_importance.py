@@ -1,69 +1,48 @@
-import pandas as pd
-import matplotlib.pyplot as plt
+"""Which features does the model rely on? Permutation importance measured on held-out businesses.
 
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
+    python model/feature_importance.py        # saves reports/feature_importance.png (and shows it if a screen exists)
 
-df = pd.read_csv("../data/swayam_lakshmi_final_model_data.csv")
+The old script used a random row split and the built-in tree importance. Permutation importance on unseen
+businesses is more honest. Remember: the label in this data is a noisy function of five change features, so high
+importance for those features mostly shows that the model recovered the label formula.
+"""
+import os
+import sys
 
-features = [
-    "business_type",
-    "quantity_produced",
-    "quantity_sold",
-    "quantity_unsold",
-    "selling_price",
-    "revenue",
-    "expenses",
-    "profit",
-    "profit_margin",
-    "unsold_rate",
-    "revenue_change_pct",
-    "expense_change_pct",
-    "profit_change_pct",
-    "unsold_rate_change",
-    "profit_margin_change"
-]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
-X = df[features].copy()
-y = df["business_risk"]
+import matplotlib  # noqa: E402
 
-encoder = LabelEncoder()
-X["business_type"] = encoder.fit_transform(X["business_type"])
+if not os.environ.get("DISPLAY") and sys.platform != "darwin" and sys.platform != "win32":
+    matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
+from sklearn.inspection import permutation_importance  # noqa: E402
+from sklearn.linear_model import LogisticRegression  # noqa: E402
+from sklearn.model_selection import GroupShuffleSplit  # noqa: E402
+from sklearn.pipeline import make_pipeline  # noqa: E402
+from sklearn.preprocessing import StandardScaler  # noqa: E402
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.20,
-    random_state=42,
-    stratify=y
-)
+from ml.features import FEATURES  # noqa: E402
+from ml.train import load_team_csv  # noqa: E402
 
-model = RandomForestClassifier(
-    n_estimators=200,
-    random_state=42
-)
-
-model.fit(X_train, y_train)
-
-importance_df = pd.DataFrame({
-    "Feature": features,
-    "Importance": model.feature_importances_
-}).sort_values(
-    "Importance",
-    ascending=True
-)
+df = load_team_csv(os.path.join(ROOT, "data", "swayam_lakshmi_final_data.csv"), "current")
+X, y = df[FEATURES], df["at_risk_next"]
+tr, te = next(GroupShuffleSplit(n_splits=1, test_size=0.25, random_state=0).split(X, y, df["business_id"]))
+model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(X.iloc[tr], y.iloc[tr])
+r = permutation_importance(model, X.iloc[te], y.iloc[te], scoring="average_precision", n_repeats=30, random_state=0)
+imp = pd.DataFrame({"Feature": FEATURES, "Importance": r.importances_mean, "sd": r.importances_std}).sort_values("Importance")
+print(imp.sort_values("Importance", ascending=False).round(4).to_string(index=False))
 
 plt.figure(figsize=(9, 7))
-
-plt.barh(
-    importance_df["Feature"],
-    importance_df["Importance"]
-)
-
-plt.title("Feature Importance in Business Risk Assessment")
-plt.xlabel("Importance Score")
-plt.ylabel("Business Indicator")
-
+plt.barh(imp["Feature"], imp["Importance"], xerr=imp["sd"])
+plt.title("Permutation importance on unseen businesses (drop in average precision)")
+plt.xlabel("Importance")
 plt.tight_layout()
-plt.show()
+out = os.path.join(ROOT, "reports", "feature_importance.png")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+plt.savefig(out, dpi=120)
+print("\nsaved", out)
+if matplotlib.get_backend().lower() != "agg":
+    plt.show()

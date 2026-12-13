@@ -1,0 +1,4 @@
+# Telegram bot (python -m bot.telegram_app)
+requests
+python-telegram-bot[job-queue]==22.8
+faster-whisper          # local Marathi/Hindi speech-to-text; first run downloads the model

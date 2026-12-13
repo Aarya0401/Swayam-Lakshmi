@@ -9,3 +9,30 @@ business_records_seed.csv
 *.mp4
 Architecture/
 uploads_tmp/*
+# secrets and local state: never commit
+secrets.h
+bot.sqlite3
+*.sqlite3
+.pytest_cache/
+tests/_harness.js
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# IDE and system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

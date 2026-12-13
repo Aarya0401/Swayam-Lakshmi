@@ -8,6 +8,9 @@ original app.py — only the location has moved.
 import functools
 import json
 import os
+import tempfile
+import threading
+import time
 import uuid
 
 import gspread
@@ -47,6 +50,38 @@ COLUMNS = [
 ALLOWED_AUDIO_EXTENSIONS = {"wav", "mp3", "m4a", "ogg", "webm", "flac"}
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "bmp", "tiff"}
 
+# One lock for every read-modify-write of the ledger. gunicorn runs 1 worker with 4 threads, so a threading lock is enough.
+# (With several worker processes you would need a real database instead.)
+_LEDGER_LOCK = threading.RLock()
+
+
+def _replace_with_retry(src, dst, attempts=10):
+    """os.replace, but on Windows a reader or an antivirus scan can hold the file for a moment (PermissionError): wait and retry."""
+    for i in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if i == attempts - 1:
+                raise
+            time.sleep(0.05 * (i + 1))
+
+
+def _write_csv_atomic(df, path):
+    """Write the CSV to a temp file in the same folder, then swap it in. A reader never sees a half-written file."""
+    folder = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".ledger-", suffix=".tmp")
+    os.close(fd)
+    try:
+        df.to_csv(tmp, index=False)
+        _replace_with_retry(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
 
 @functools.lru_cache(maxsize=1)
 def _get_worksheet():
@@ -81,14 +116,18 @@ def _read_all_df():
         print(f"[Google Sheets Read Warning] Falling back to local CSV: {e}")
 
     ensure_data_file()
-    return pd.read_csv(DATA_FILE, dtype={"business_id": str})
+    try:
+        return pd.read_csv(DATA_FILE, dtype={"business_id": str})
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame(columns=COLUMNS)
 
 
 def ensure_data_file():
     """Create business_records.csv with the correct header if it doesn't
     exist yet. Identical behaviour to the original app.py startup check."""
-    if not os.path.exists(DATA_FILE):
-        pd.DataFrame(columns=COLUMNS).to_csv(DATA_FILE, index=False)
+    with _LEDGER_LOCK:
+        if not os.path.exists(DATA_FILE):
+            _write_csv_atomic(pd.DataFrame(columns=COLUMNS), DATA_FILE)
 
 
 def ensure_upload_dir():
@@ -110,13 +149,13 @@ def load_records(business_id=None):
 
 
 def save_record(record):
-    """Append one record to Google Sheets + local CSV and return just THAT
-    business's records as a DataFrame."""
+    """Append one record to the local CSV (and Google Sheets when configured) and return just THAT
+    business's records as a DataFrame. Safe when many requests arrive at the same moment."""
     ensure_data_file()
-    df = _read_all_df()
-    new_row = pd.DataFrame([record])
-    df = pd.concat([df, new_row], ignore_index=True)
-    df.to_csv(DATA_FILE, index=False)
+    with _LEDGER_LOCK:
+        df = _read_all_df()
+        df = pd.concat([df, pd.DataFrame([record])], ignore_index=True)
+        _write_csv_atomic(df, DATA_FILE)
 
     try:
         ws = _get_worksheet()
@@ -125,7 +164,7 @@ def save_record(record):
                 record.get(col, "").item() if hasattr(record.get(col, ""), "item") else record.get(col, "")
                 for col in COLUMNS
             ]
-            ws.append_row(row_values, value_input_option="USER_ENTERED")
+            ws.append_row(row_values, value_input_option="RAW")
     except Exception as e:
         print(f"[Google Sheets Write Warning] Could not sync row: {e}")
 
@@ -133,21 +172,34 @@ def save_record(record):
 
 
 def reset_records(business_id):
-    """Wipe only ONE business's records — everyone else's rows in the
-    shared ledger are left untouched."""
+    """Delete ONE business's records. Everyone else's rows are left untouched, locally and in Google Sheets."""
     target_id = str(business_id).strip()
     ensure_data_file()
-    df = _read_all_df()
-    df = df[df["business_id"] != target_id].reset_index(drop=True)
-    df.to_csv(DATA_FILE, index=False)
+    with _LEDGER_LOCK:
+        df = _read_all_df()
+        df = df[df["business_id"] != target_id].reset_index(drop=True)
+        _write_csv_atomic(df, DATA_FILE)
 
     try:
         ws = _get_worksheet()
         if ws is not None:
-            ws.clear()
-            ws.append_row(COLUMNS, value_input_option="USER_ENTERED")
-            if not df.empty:
-                ws.append_rows(df[COLUMNS].values.tolist(), value_input_option="USER_ENTERED")
+            id_col = COLUMNS.index("business_id") + 1
+            values = ws.col_values(id_col)                    # row 1 is the header
+            rows = [i for i, v in enumerate(values, start=1) if i > 1 and str(v).strip() == target_id]
+            # delete from the bottom up, one block of neighbouring rows at a time, so row numbers stay valid
+            blocks, start, prev = [], None, None
+            for r in rows:
+                if start is None:
+                    start = prev = r
+                elif r == prev + 1:
+                    prev = r
+                else:
+                    blocks.append((start, prev))
+                    start = prev = r
+            if start is not None:
+                blocks.append((start, prev))
+            for first, last in reversed(blocks):
+                ws.delete_rows(first, last)
     except Exception as e:
         print(f"[Google Sheets Reset Warning] Could not sync reset: {e}")
 

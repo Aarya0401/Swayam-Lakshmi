@@ -1,8 +1,24 @@
 .git
+.github
 __pycache__
 *.pyc
 *.mp4
 architecture/
+Architecture/
 uploads_tmp/*
 uploads/audio/*
 uploads/images/*
+.env
+secrets.h
+bot.sqlite3
+# not needed inside the web image
+tests/
+ml/
+model/
+data/
+reports/
+models/
+firmware/
+tools/
+docs/
+README.original.md

@@ -126,6 +126,21 @@
           <p class="voice-note">This uses your browser’s built-in speech recognition (Chrome works best). It handles standard spoken Marathi and Hindi well, but there is no free engine trained specifically on regional Maharashtrian dialects, so it can still mishear a word or number. Every field it fills stays editable below.</p>
         </details>
 
+        <div class="guided" id="guidedBox">
+          <p class="guided__lead" data-i18n="guided_lead">Guided voice entry: the page asks one question at a time and you only say the number. Choose the business type below first.</p>
+          <button type="button" class="mic-btn" id="guidedStart"><span class="mic-dot"></span><span data-i18n="guided_start">Start guided voice entry</span></button>
+          <div class="guided__panel" id="guidedPanel" hidden>
+            <div class="guided__progress" id="guidedProgress"></div>
+            <div class="guided__question" id="guidedQuestion"></div>
+            <div class="guided__status" id="guidedStatus"></div>
+            <div class="guided__heard" id="guidedHeard"></div>
+            <div class="guided__actions">
+              <button type="button" class="guided__btn" id="guidedAgain" data-i18n="guided_again">Say again</button>
+              <button type="button" class="guided__btn" id="guidedSkip" data-i18n="guided_skip">Skip</button>
+              <button type="button" class="guided__btn" id="guidedStop" data-i18n="guided_stop">Stop</button>
+            </div>
+          </div>
+        </div>
         <div class="voice-controls">
           <button id="micBtn" class="mic-btn" type="button"><span class="mic-dot"></span> <span data-i18n="mic_tap">Tap to speak</span></button>
           <span id="micStatus" class="mic-status" data-i18n="mic_idle">Not listening</span>

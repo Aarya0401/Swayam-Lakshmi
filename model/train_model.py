@@ -1,131 +1,31 @@
-import pandas as pd
+"""Honest evaluation of the risk models (replaces the old random-row split, which leaked).
 
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import LabelEncoder
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import (
-    classification_report,
-    confusion_matrix,
-    accuracy_score
-)
+    python model/train_model.py
 
-# ============================================================
-# LOAD DATA
-# ============================================================
+Every number below is measured on businesses the model never saw, repeated 5 groups x 3 times, with the
+trivial baselines and the best possible rule shown next to the models. Nothing is saved here.
+"""
+import os
+import sys
 
-df = pd.read_csv("../data/swayam_lakshmi_final_model_data.csv")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 
-# ============================================================
-# SELECT FEATURES
-# ============================================================
+from ml.train import evaluate, load_team_csv, summarize  # noqa: E402
 
-features = [
-    "business_type",
-    "quantity_produced",
-    "quantity_sold",
-    "quantity_unsold",
-    "selling_price",
-    "revenue",
-    "expenses",
-    "profit",
-    "profit_margin",
-    "unsold_rate",
-    "revenue_change_pct",
-    "expense_change_pct",
-    "profit_change_pct",
-    "unsold_rate_change",
-    "profit_margin_change"
-]
+df = load_team_csv(os.path.join(ROOT, "data", "swayam_lakshmi_final_data.csv"), "current")
+extra = {"ceiling_rule_risk_score>=3": lambda t: (t["risk_score"] >= 3).values}
+models = ["logreg", "random_forest", "xgb_plain", "xgb_monotone"]
+res, thresholds, base = evaluate(df, models, k=5, repeats=3, extra_baselines=extra, verbose=False)
+mean, ci = summarize(res)
 
-target = "business_risk"
-
-X = df[features].copy()
-y = df[target]
-
-
-# ============================================================
-# ENCODE BUSINESS TYPE
-# ============================================================
-
-encoder = LabelEncoder()
-
-X["business_type"] = encoder.fit_transform(
-    X["business_type"]
-)
-
-
-# ============================================================
-# TRAIN / TEST SPLIT
-# ============================================================
-
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.20,
-    random_state=42,
-    stratify=y
-)
-
-
-# ============================================================
-# MODEL
-# ============================================================
-
-model = RandomForestClassifier(
-    n_estimators=200,
-    random_state=42
-)
-
-model.fit(X_train, y_train)
-
-
-# ============================================================
-# PREDICTIONS
-# ============================================================
-
-y_pred = model.predict(X_test)
-
-
-# ============================================================
-# EVALUATION
-# ============================================================
-
-print("\n================================")
-print("MODEL EVALUATION")
-print("================================")
-
-print("\nAccuracy:")
-print(round(accuracy_score(y_test, y_pred), 4))
-
-print("\nConfusion Matrix:")
-print(confusion_matrix(y_test, y_pred))
-
-print("\nClassification Report:")
-print(
-    classification_report(
-        y_test,
-        y_pred
-    )
-)
-
-
-# ============================================================
-# FEATURE IMPORTANCE
-# ============================================================
-
-importance_df = pd.DataFrame({
-    "feature": features,
-    "importance": model.feature_importances_
-})
-
-importance_df = importance_df.sort_values(
-    by="importance",
-    ascending=False
-)
-
-print("\n================================")
-print("FEATURE IMPORTANCE")
-print("================================")
-
-print(importance_df)
+cols = ["accuracy@0.5", "recall@0.5", "roc_auc", "pr_auc", "recall@tuned", "precision@tuned", "cost@tuned"]
+table = mean[cols].round(3).astype(str) + " +/-" + ci[cols].round(3).astype(str)
+order = ["baseline_always_stable", "baseline_flag_everyone", "ceiling_rule_risk_score>=3"] + models
+print(f"rows={len(df)}  businesses={df['business_id'].nunique()}  at-risk share={base:.3f}\n")
+print(table.loc[order].to_string())
+print("\ncost = (3 x missed at-risk + 1 x false alarm) / rows; lower is better.")
+print("If the models are about as good as the ceiling rule, they have learned the label formula, not real risk.")
