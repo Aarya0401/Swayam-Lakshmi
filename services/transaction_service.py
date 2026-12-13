@@ -66,18 +66,21 @@ def get_all_records(business_id):
 # genuinely mentions get filled in — nothing is guessed or defaulted.
 
 BUSINESS_TYPE_KEYWORDS = {
-    "Tiffin": ["tiffin", "डबा", "डबे", "जेवण", "टिफिन"],
-    "Pickle": ["pickle", "लोणचं", "लोणचे", "अचार", "आचार"],
-    "Papad": ["papad", "पापड"],
-    "Snacks": ["snacks", "नाश्ता", "फराळ", "खाऊ"],
+    "Tiffin": ["tiffin", "tifin", "डबा", "डबे", "डिब्बा", "डिब्बे", "जेवण", "टिफिन"],
+    "Pickle": ["pickle", "achar", "aachar", "लोणचं", "लोणचे", "अचार", "आचार"],
+    "Papad": ["papad", "papar", "papadum", "buffered", "पापड", "पापड़"],
+    "Snacks": ["snacks", "snack", "farsan", "नाश्ता", "फराळ", "खाऊ"],
 }
 
 FIELD_KEYWORDS = {
-    "quantity_produced": ["produced", "banavl", "बनवले", "बनवल", "तयार", "बनाए"],
-    "quantity_sold": ["sold", "vikl", "विकले", "विकल", "बेचे", "बेचा"],
+    "quantity_produced": ["produced", "produce", "made", "prepared", "banavl", "banavle", "बनवले", "बनवल", "तयार", "बनाए", "बनाया"],
+    "quantity_sold": ["sold", "sales", "sale", "vikl", "vikle", "विकले", "विकल", "बेचे", "बेचा", "बिके", "बिका"],
     "selling_price": ["price", "rate", "kimmat", "किंमत", "दर", "भाव", "कीमत"],
-    "expenses": ["expense", "expenses", "kharch", "खर्च", "खर्चा"],
+    "expenses": ["expenses", "expense", "expenditure", "cost", "kharch", "खर्चा", "खर्च"],
 }
+FIELD_ORDER = ["quantity_produced", "quantity_sold", "selling_price", "expenses"]
+MAX_WORD_GAP = 25   # a number further than this from a word is not linked to it (same rule as static/js/app.js)
+_DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 # revenue/expenses/profit are accepted as *output* of the pipeline
 # (see docstring on extract_transaction_from_text) but only
@@ -93,59 +96,95 @@ REQUIRED_TRANSACTION_FIELDS = [
 ]
 
 
+def _normalize_spoken(text):
+    return str(text).translate(_DEVANAGARI_DIGITS).lower()
+
+
 def _detect_business_type(text):
-    lower = text.lower()
+    lower = _normalize_spoken(text)
     for biz_type, keywords in BUSINESS_TYPE_KEYWORDS.items():
         if any(k.lower() in lower for k in keywords):
             return biz_type
     return None
 
 
-def _extract_numbers_with_context(text, window=20):
-    matches = []
-    for m in re.finditer(r"(\d+(?:\.\d+)?)", text):
-        start = max(0, m.start() - window)
-        end = min(len(text), m.end() + window)
-        matches.append({"value": float(m.group(1)), "context": text[start:end].lower()})
-    return matches
+def _best_assignment(numbers, words):
+    """Link the most fields to a number, then the smallest total distance, using each number once.
+    gap = characters between a number and the nearest word of the field, before OR after it."""
+    gaps = {f: {} for f in FIELD_ORDER}
+    for w in words:
+        for i, n in enumerate(numbers):
+            if n["start"] >= w["end"]:
+                g = n["start"] - w["end"]
+            elif w["start"] >= n["end"]:
+                g = w["start"] - n["end"]
+            else:
+                continue
+            if g <= MAX_WORD_GAP and (i not in gaps[w["field"]] or g < gaps[w["field"]][i]):
+                gaps[w["field"]][i] = g
+
+    best = {"matched": -1, "total": 0, "pick": {}}
+    used, pick = set(), {}
+
+    def walk(k, matched, total):
+        if k == len(FIELD_ORDER):
+            if matched > best["matched"] or (matched == best["matched"] and total < best["total"]):
+                best.update(matched=matched, total=total, pick=dict(pick))
+            return
+        f = FIELD_ORDER[k]
+        for i in sorted(gaps[f]):
+            if i in used:
+                continue
+            used.add(i)
+            pick[f] = i
+            walk(k + 1, matched + 1, total + gaps[f][i])
+            used.discard(i)
+            del pick[f]
+        walk(k + 1, matched, total)              # this field stays unmatched
+
+    walk(0, 0, 0)
+    return best["pick"]
 
 
 def extract_transaction_from_text(text):
-    """Parse a transcript into whatever business fields it actually
-    mentions.
+    """Parse a transcript into whatever business fields it actually mentions.
+
+    Each field is linked to the number closest to one of its words (before or after it: "produced 30" or "30 produced"),
+    choosing the overall best fit, and each number is used once. Numbers that no word points at are used in the order
+    they were spoken. Same algorithm as parseSpokenEntry() in static/js/app.js.
 
     Returns (fields, missing_fields):
       - fields only contains keys that were confidently detected
-      - missing_fields lists whichever of REQUIRED_TRANSACTION_FIELDS
-        weren't found — nothing is invented to fill the gap.
+      - missing_fields lists whichever of REQUIRED_TRANSACTION_FIELDS weren't found; nothing is invented.
     """
+    lower = _normalize_spoken(text)
     fields = {}
 
     business_type = _detect_business_type(text)
     if business_type:
         fields["business_type"] = business_type
 
-    numbers = _extract_numbers_with_context(text)
-    claimed_indices = set()
-
-    # Pass 1: match numbers to fields via nearby keywords in the transcript.
+    # plain numbers, or with thousands commas as Chrome sometimes writes them: 1,800  12,500  1,25,000
+    number_pattern = r"\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+    numbers = [{"value": float(m.group(0).replace(",", "")), "start": m.start(), "end": m.end()}
+               for m in re.finditer(number_pattern, lower)]
+    words = []
     for field, keywords in FIELD_KEYWORDS.items():
-        for i, num in enumerate(numbers):
-            if i in claimed_indices:
-                continue
-            if any(k.lower() in num["context"] for k in keywords):
-                fields[field] = num["value"]
-                claimed_indices.add(i)
-                break
+        for k in keywords:
+            kw = k.lower()
+            at = lower.find(kw)
+            while at != -1:
+                words.append({"field": field, "start": at, "end": at + len(kw)})
+                at = lower.find(kw, at + 1)
 
-    # Pass 2: fill any still-empty numeric fields, in spoken order, from
-    # whatever numbers weren't confidently claimed by a keyword match.
-    remaining = [n for i, n in enumerate(numbers) if i not in claimed_indices]
-    field_order = ["quantity_produced", "quantity_sold", "selling_price", "expenses"]
-    empty_fields = [f for f in field_order if f not in fields]
-
-    for field, value in zip(empty_fields, remaining):
-        fields[field] = value["value"]
+    pick = _best_assignment(numbers, words)
+    used = set(pick.values())
+    for field, i in pick.items():
+        fields[field] = numbers[i]["value"]
+    leftovers = [n for i, n in enumerate(numbers) if i not in used]
+    for field in FIELD_ORDER:
+        if field not in fields and leftovers:
+            fields[field] = leftovers.pop(0)["value"]
 
     missing = [f for f in REQUIRED_TRANSACTION_FIELDS if f not in fields]
     return fields, missing

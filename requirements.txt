@@ -1,16 +1,20 @@
-flask
+# Web app (what the Docker image installs). Versions marked == are the ones the model files were built and tested with:
+# a scikit-learn/xgboost/numpy mismatch can silently break a saved model, so do not loosen these without retraining.
+flask==3.1.3
 gunicorn
-pandas
-scikit-learn
-joblib
-xgboost        # business_risk_model.pkl is now an XGBClassifier (see model/save_model.py)
+pandas==3.0.6
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
+xgboost==3.4.1
 
-# Added for the voice transaction pipeline (PROMPT 3)
+# voice transaction pipeline (pydub needs the ffmpeg binary, installed in the Dockerfile)
 SpeechRecognition
-pydub          # requires the ffmpeg binary on the host for non-WAV uploads
+pydub
 
-# Added for the placeholder OCR service (future ESP32-CAM work)
-pytesseract    # requires the tesseract-ocr binary on the host
+# OCR (needs the tesseract-ocr binary, installed in the Dockerfile)
+pytesseract
 Pillow
 
 # Google Sheets persistence

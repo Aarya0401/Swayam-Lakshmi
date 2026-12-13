@@ -1,0 +1,8 @@
+# Everything needed to run the tests and the model scripts on a laptop
+-r requirements.txt
+pytest
+requests
+python-telegram-bot[job-queue]==22.8
+lightgbm
+matplotlib
+tabulate

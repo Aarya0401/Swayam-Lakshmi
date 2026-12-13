@@ -1,63 +1,38 @@
-import pandas as pd
-import joblib
+"""Train the production model and install it where the app reads it.
 
-from xgboost import XGBClassifier
-from sklearn.preprocessing import LabelEncoder
+Run from anywhere:   python model/save_model.py
 
-# Load data
-df = pd.read_csv("../data/swayam_lakshmi_final_model_data.csv")
+What it does (see ml/train.py for the details):
+  - recomputes features exactly the way the live app computes them,
+  - evaluates on businesses the model has never seen (repeated grouped cross-validation),
+  - saves a model ONLY if it never lowers risk as profit collapses AND beats both trivial strategies
+    (always-stable, flag-everyone) on expected cost beyond the confidence interval,
+  - then copies the files to business_risk_model.pkl / business_type_encoder.pkl in the project root.
+If no model passes, nothing is copied and this script exits with an error.
 
-# Features
-features = [
-    "business_type",
-    "quantity_produced",
-    "quantity_sold",
-    "quantity_unsold",
-    "selling_price",
-    "revenue",
-    "expenses",
-    "profit",
-    "profit_margin",
-    "unsold_rate",
-    "revenue_change_pct",
-    "expense_change_pct",
-    "profit_change_pct",
-    "unsold_rate_change",
-    "profit_margin_change"
-]
+NOTE: the old comment here said XGBoost "won on every metric". On repeated splits it does not: logistic
+regression, random forest and XGBoost are statistically tied (see reports/PAPER_CORRECTIONS.md).
+"""
+import os
+import shutil
+import sys
 
-X = df[features].copy()
-y = df["business_risk"]
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
-# Encode business type
-encoder = LabelEncoder()
+from ml import train  # noqa: E402
 
-X["business_type"] = encoder.fit_transform(
-    X["business_type"]
-)
+DATA = os.path.join(ROOT, "data", "swayam_lakshmi_final_data.csv")
+OUT = os.path.join(ROOT, "models")
 
-# Train final model on all available synthetic data
-# Switched from RandomForestClassifier to XGBClassifier — benchmarked
-# against Random Forest, Logistic Regression, and LightGBM in
-# compare_models.py, and XGBoost won on every metric, especially recall
-# on the at-risk class, which is the number that matters most for this
-# use case (catching real at-risk businesses, not just overall accuracy).
-model = XGBClassifier(
-    n_estimators=200,
-    max_depth=4,
-    learning_rate=0.1,
-    random_state=42,
-    eval_metric="logloss"
-)
+sys.argv = ["train", "--csv", DATA, "--label", "current", "--out", OUT]
+train.main()
 
-model.fit(X, y)
+model_file = os.path.join(OUT, "business_risk_model_v2.pkl")
+if not os.path.exists(model_file):
+    raise SystemExit("No model passed the deployment gate, so nothing was installed. See the table above.")
 
-# Save model
-joblib.dump(model, "../business_risk_model.pkl")
-
-# Save encoder
-joblib.dump(encoder, "../business_type_encoder.pkl")
-
-print("Model saved successfully!")
-print("business_risk_model.pkl (now XGBoost)")
-print("business_type_encoder.pkl")
+shutil.copy(model_file, os.path.join(ROOT, "business_risk_model.pkl"))
+shutil.copy(os.path.join(OUT, "business_type_encoder_v2.pkl"), os.path.join(ROOT, "business_type_encoder.pkl"))
+print("\nInstalled business_risk_model.pkl and business_type_encoder.pkl in the project root.")
+print("Also update RISK_BANDS in services/risk_service.py from models/model_meta_v2.json -> risk_bands if the threshold changed.")

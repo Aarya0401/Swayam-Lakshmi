@@ -1,0 +1,10 @@
+# Telegram bot. Needs an always-on process (it polls Telegram), so run it on a small VM / Render / Railway worker,
+# NOT on Cloud Run. Mount a volume at /data so the chat history survives restarts.
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements-bot.txt .
+RUN pip install --no-cache-dir -r requirements-bot.txt
+COPY bot ./bot
+ENV SL_DB=/data/bot.sqlite3
+VOLUME /data
+CMD ["python", "-m", "bot.telegram_app"]

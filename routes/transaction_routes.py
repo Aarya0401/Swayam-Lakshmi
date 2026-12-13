@@ -29,6 +29,8 @@ def api_get_records():
 @transaction_bp.route("/api/records", methods=["POST"])
 def api_add_record():
     payload = request.get_json(force=True)
+    if not isinstance(payload, dict):   # a list or null body used to crash with a 500
+        return jsonify({"error": "Missing or invalid fields."}), 400
 
     business_id = payload.get("business_id")
     if not business_id:
